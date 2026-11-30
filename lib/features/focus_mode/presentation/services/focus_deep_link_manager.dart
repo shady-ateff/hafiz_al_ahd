@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:hafiz_al_ahd/main.dart'; // For navigatorKey
+import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:hafiz_al_ahd/features/azkar/data/datasources/azkar_local_data_source.dart';
 import 'package:hafiz_al_ahd/features/azkar/data/repositories/azkar_repository_impl.dart';
 import 'package:hafiz_al_ahd/features/azkar/domain/entities/azkar_item.dart';

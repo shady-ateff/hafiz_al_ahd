@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
 import 'package:hafiz_al_ahd/core/utils/app_theme.dart';
@@ -16,7 +17,6 @@ import 'package:hafiz_al_ahd/features/azkar/presentation/cubit/azkar_tracker_cub
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/time_cubit.dart';
 import 'package:hafiz_al_ahd/features/main/presentation/screens/main_screen.dart';
-import 'package:hafiz_al_ahd/main.dart'; // For navigatorKey
 import 'package:hafiz_al_ahd/features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import 'package:hafiz_al_ahd/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:hafiz_al_ahd/features/gamification/data/repositories/gamification_repository_impl.dart';
