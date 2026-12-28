@@ -5,12 +5,10 @@ import 'package:alarm/alarm.dart';
 import 'package:alarm/utils/alarm_set.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:hafiz_al_ahd/app/bootstrap.dart';
 import 'package:hafiz_al_ahd/app/view/app.dart';
-import 'package:hafiz_al_ahd/app/play_adhan_screen.dart';
+import 'package:hafiz_al_ahd/app/notification_router.dart';
 
-import 'package:hafiz_al_ahd/features/main/presentation/screens/main_screen.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/entities/calendar_alarm_id_contract.dart';
 
 
@@ -80,24 +78,7 @@ void main(List<String> args) async {
         launchedFromSticky = true;
       }
 
-      // نستخدم نفس اللوجيك اللي فوق لتوحيد التوجيه (الأذان أو الأذكار)
-      if (payload != null) {
-        if (payload.startsWith('adhan_')) {
-          openAdhanScreen(payload: payload);
-        } else if (payload.startsWith('azkar_')) {
-          String? category;
-          if (payload == 'azkar_morning') category = 'أذكار الصباح';
-          else if (payload == 'azkar_evening') category = 'أذكار المساء';
-          else if (payload == 'azkar_after_prayer') category = 'أذكار بعد الصلاة';
-
-          navigatorKey.currentState?.pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (context) => MainScreen(initialTab: 2, initialAzkarCategory: category),
-            ),
-            (route) => false,
-          );
-        }
-      }
+      handleNotificationPayload(payload);
     }
 
     // 7c. لو التطبيق اتفتح وفيه منبه بيرن دلوقتي (app was terminated)

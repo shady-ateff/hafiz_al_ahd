@@ -3,9 +3,7 @@ import 'dart:io';
 
 import 'package:alarm/alarm.dart';
 import 'package:flutter/material.dart';
-import 'package:hafiz_al_ahd/app/app_navigator.dart';
-import 'package:hafiz_al_ahd/app/play_adhan_screen.dart';
-import 'package:hafiz_al_ahd/features/main/presentation/screens/main_screen.dart';
+import 'package:hafiz_al_ahd/app/notification_router.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/repos/base_notification_repository.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/services/transition_coordinator.dart';
 import 'package:hijri/hijri_calendar.dart';
@@ -14,7 +12,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:hafiz_al_ahd/features/notifications/data/repos/notification_repository_impl.dart';
 import 'package:hafiz_al_ahd/core/services/background_service_manager.dart'; // 👈 استيراد خدمة الخلفية
 import 'package:hafiz_al_ahd/core/services/desktop_window_service.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart' as di;
@@ -85,30 +82,5 @@ Future<void> bootstrap(List<String> args) async {
   // 5. الاستماع لـ Stream الإشعارات العادية (flutter_local_notifications)
   //    بس بنفلتر: الـ sticky والـ iqama مبيفتحوش شاشة الأذان
   // ---------------------------------------------------------
-  selectNotificationStream.stream.listen((String? payload) {
-    if (payload == null || payload == 'sticky') {
-      return;
-    }
-
-    if (payload.startsWith('adhan_')) {
-      openAdhanScreen(payload: payload);
-    } else if (payload.startsWith('azkar_')) {
-      String? category;
-      if (payload == 'azkar_morning') {
-        category = 'أذكار الصباح';
-      } else if (payload == 'azkar_evening') {
-        category = 'أذكار المساء';
-      } else if (payload == 'azkar_after_prayer') {
-        category = 'أذكار بعد الصلاة';
-      }
-
-      navigatorKey.currentState?.pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (context) =>
-              MainScreen(initialTab: 2, initialAzkarCategory: category),
-        ),
-        (route) => false,
-      );
-    }
-  });
+  initNotificationRouter();
 }

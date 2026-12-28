@@ -80,3 +80,6 @@ app.*.map.json
 **/ios/Flutter/Generated.xcconfig
 **/ios/Flutter/ephemeral/
 **/ios/Runner/GeneratedPluginRegistrant.*
+
+# Local ADB audit logs
+adb_audit_logs/
