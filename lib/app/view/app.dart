@@ -29,7 +29,6 @@ import 'package:hafiz_al_ahd/features/notifications/presentation/cubit/prayer_al
 import 'package:hafiz_al_ahd/features/focus_mode_poc/presentation/screens/focus_poc_screen.dart';
 import 'package:hafiz_al_ahd/features/focus_mode_poc/data/focus_poc_channel.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/presentation/services/focus_deep_link_manager.dart';
-import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_ward_type.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_coordinator.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_recovery_manager.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_schedule_coordinator.dart';
@@ -53,6 +52,7 @@ class _AppState extends State<App>
     with TrayListener, WindowListener, WidgetsBindingObserver {
   late Future<bool> _onboardingFuture;
   StreamSubscription<Map<String, dynamic>>? _focusEventSubscription;
+  Future<void>? _reconcileInFlight;
 
   /// True after the splash has been shown once in this process lifetime.
   /// Stays true even when app is backgrounded & resumed (same process).
@@ -87,6 +87,11 @@ class _AppState extends State<App>
               sl<FocusScheduleCoordinator>().onScheduleFired(scheduleId),
             );
           }
+          unawaited(_reconcileFocusState());
+        } else if (event['type'] == 'SESSION_STARTED' ||
+            event['type'] == 'SESSION_SNOOZED' ||
+            event['type'] == 'SNOOZE_EXPIRED') {
+          unawaited(_reconcileFocusState());
         }
       });
 
@@ -101,38 +106,38 @@ class _AppState extends State<App>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && Platform.isAndroid) {
       _checkPendingWardDeepLink();
-      _syncCoordinatorWithNativeIfRunning();
+      unawaited(_reconcileFocusState());
     }
   }
 
-  void _syncCoordinatorWithNativeIfRunning() async {
-    try {
-      final nativeStatus = await FocusPoCChannel.getEnforcementStatus();
-      if (nativeStatus['isRunning'] == true) {
-        final wardTitle = nativeStatus['wardTitle'] as String? ?? '';
-        FocusWardType wardType = FocusWardType.custom;
-        if (wardTitle.contains('صباح')) {
-          wardType = FocusWardType.morningAzkar;
-        } else if (wardTitle.contains('مساء')) {
-          wardType = FocusWardType.eveningAzkar;
-        } else if (wardTitle.contains('قرآن') || wardTitle.contains('كهف')) {
-          wardType = FocusWardType.quranReading;
-        } else if (wardTitle.contains('صلاة')) {
-          wardType = FocusWardType.postPrayerAzkar;
-        }
+  Future<void> _reconcileFocusState() {
+    final inFlight = _reconcileInFlight;
+    if (inFlight != null) return inFlight;
 
-        if (sl.isRegistered<FocusSessionCoordinator>() &&
-            !sl<FocusSessionCoordinator>().state.isActive) {
-          sl<FocusSessionCoordinator>().startSession(
-            sessionId:
-                nativeStatus['sessionId'] as String? ??
-                'live_${DateTime.now().millisecondsSinceEpoch}',
-            wardType: wardType,
-            startEnforcementImmediately: false,
-          );
+    final future = () async {
+      try {
+        if (!sl.isRegistered<FocusSessionRecoveryManager>()) return;
+        final recovery = await sl<FocusSessionRecoveryManager>()
+            .reconcileAndRecover();
+        if (recovery.session != null &&
+            sl.isRegistered<FocusSessionCoordinator>()) {
+          final coordinator = sl<FocusSessionCoordinator>();
+          if (coordinator.state != recovery.session) {
+            coordinator.restoreSession(
+              session: recovery.session!,
+              progress: recovery.progress,
+            );
+          }
         }
+      } catch (_) {
+        // Ignored: foreground reconciliation must never crash the app.
+      } finally {
+        _reconcileInFlight = null;
       }
-    } catch (_) {}
+    }();
+
+    _reconcileInFlight = future;
+    return future;
   }
 
   void _checkPendingWardDeepLink() async {
@@ -151,18 +156,7 @@ class _AppState extends State<App>
                 false)
           : false;
 
-      if (sl.isRegistered<FocusSessionRecoveryManager>()) {
-        final recovery = await sl<FocusSessionRecoveryManager>()
-            .reconcileAndRecover();
-        if (recovery.session != null &&
-            sl.isRegistered<FocusSessionCoordinator>()) {
-          sl<FocusSessionCoordinator>().restoreSession(
-            session: recovery.session!,
-            progress: recovery.progress,
-          );
-        }
-      }
-      _syncCoordinatorWithNativeIfRunning();
+      await _reconcileFocusState();
       if (sl.isRegistered<FocusScheduleCoordinator>()) {
         if (isMasterEnabled) {
           await sl<FocusScheduleCoordinator>().setMasterEnabled(true);

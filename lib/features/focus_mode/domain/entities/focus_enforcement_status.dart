@@ -15,6 +15,7 @@ class FocusEnforcementStatus {
   final bool isRunning;
   final String? sessionId;
   final String? wardTitle;
+  final String? wardType;
   final NativeEnforcementState state;
   final int snoozeRemaining;
   final DateTime? startedAt;
@@ -24,6 +25,7 @@ class FocusEnforcementStatus {
     required this.isRunning,
     this.sessionId,
     this.wardTitle,
+    this.wardType,
     this.state = NativeEnforcementState.stopped,
     this.snoozeRemaining = 2,
     this.startedAt,
@@ -58,8 +60,9 @@ class FocusEnforcementStatus {
       isRunning: map['isRunning'] as bool? ?? false,
       sessionId: map['sessionId'] as String?,
       wardTitle: map['wardTitle'] as String?,
+      wardType: map['wardType'] as String?,
       state: state,
-      snoozeRemaining: map['snoozeRemaining'] as int? ?? 2,
+      snoozeRemaining: (map['snoozeRemaining'] as num?)?.toInt() ?? 2,
       startedAt: startedAtEpoch != null
           ? DateTime.fromMillisecondsSinceEpoch(startedAtEpoch)
           : null,
@@ -72,6 +75,7 @@ class FocusEnforcementStatus {
       'isRunning': isRunning,
       'sessionId': sessionId,
       'wardTitle': wardTitle,
+      'wardType': wardType,
       'state': state.name,
       'snoozeRemaining': snoozeRemaining,
       'startedAt': startedAt?.millisecondsSinceEpoch,
@@ -87,6 +91,7 @@ class FocusEnforcementStatus {
           isRunning == other.isRunning &&
           sessionId == other.sessionId &&
           wardTitle == other.wardTitle &&
+          wardType == other.wardType &&
           state == other.state &&
           snoozeRemaining == other.snoozeRemaining &&
           lastError == other.lastError;
@@ -96,6 +101,7 @@ class FocusEnforcementStatus {
       isRunning.hashCode ^
       (sessionId?.hashCode ?? 0) ^
       (wardTitle?.hashCode ?? 0) ^
+      (wardType?.hashCode ?? 0) ^
       state.hashCode ^
       snoozeRemaining.hashCode ^
       (lastError?.hashCode ?? 0);

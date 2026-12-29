@@ -15,6 +15,9 @@ class _RecordingEnforcementPort implements FocusEnforcementPort {
   bool isRunning = false;
   String? activeSessionId;
   String? activeWardTitle;
+  String? activeWardType;
+  NativeEnforcementState state = NativeEnforcementState.stopped;
+  int snoozeRemaining = 2;
   int startCalls = 0;
   int stopCalls = 0;
 
@@ -27,6 +30,7 @@ class _RecordingEnforcementPort implements FocusEnforcementPort {
     isRunning = true;
     activeSessionId = sessionId;
     activeWardTitle = wardTitle;
+    state = NativeEnforcementState.active;
     return true;
   }
 
@@ -36,6 +40,8 @@ class _RecordingEnforcementPort implements FocusEnforcementPort {
     isRunning = false;
     activeSessionId = null;
     activeWardTitle = null;
+    activeWardType = null;
+    state = NativeEnforcementState.stopped;
     return true;
   }
 
@@ -48,9 +54,9 @@ class _RecordingEnforcementPort implements FocusEnforcementPort {
       isRunning: isRunning,
       sessionId: activeSessionId,
       wardTitle: activeWardTitle,
-      state: isRunning
-          ? NativeEnforcementState.active
-          : NativeEnforcementState.stopped,
+      wardType: activeWardType,
+      snoozeRemaining: snoozeRemaining,
+      state: isRunning ? state : NativeEnforcementState.stopped,
     );
   }
 }
@@ -172,6 +178,77 @@ void main() {
         reason:
             'Must NOT replay pending start operation when linked session is missing',
       );
+    });
+
+    test('adoptsNativeRunningScheduledSessionInsteadOfStoppingWhenMasterEnabled',
+        () async {
+      await _setMasterSwitch(true);
+
+      enforcementPort.isRunning = true;
+      enforcementPort.activeSessionId = 'sched_default_quran_reading_123';
+      enforcementPort.activeWardTitle = 'ورد القرآن الكريم';
+      enforcementPort.activeWardType = 'quranReading';
+      enforcementPort.state = NativeEnforcementState.snoozed;
+      enforcementPort.snoozeRemaining = 1;
+
+      final result = await recoveryManager.reconcileAndRecover();
+
+      expect(
+        enforcementPort.stopCalls,
+        equals(0),
+        reason:
+            'Must NEVER kill an active native scheduled session when master is enabled',
+      );
+      expect(enforcementPort.startCalls, equals(0));
+      expect(result.action, equals(FocusRecoveryAction.adopted));
+      expect(result.session, isNotNull);
+      expect(
+        result.session!.sessionId,
+        equals('sched_default_quran_reading_123'),
+      );
+      expect(result.session!.wardType, equals(FocusWardType.quranReading));
+      expect(result.session!.status, equals(FocusSessionStatus.snoozed));
+      expect(result.session!.snoozeCount, equals(1));
+
+      final persisted = await repository.getActiveSession();
+      expect(persisted, isNotNull);
+      expect(persisted!.sessionId, equals('sched_default_quran_reading_123'));
+      expect(persisted.wardType, equals(FocusWardType.quranReading));
+      expect(persisted.status, equals(FocusSessionStatus.snoozed));
+    });
+
+    test('stopsNativeRunningSessionIfMasterDisabledOrExplicitlyEndedInDb',
+        () async {
+      // Subcase A: Master disabled must still stop even a scheduled native session
+      await _setMasterSwitch(false);
+      enforcementPort.isRunning = true;
+      enforcementPort.activeSessionId = 'sched_default_quran_reading_999';
+      enforcementPort.activeWardTitle = 'ورد القرآن الكريم';
+      enforcementPort.state = NativeEnforcementState.active;
+
+      final disabledResult = await recoveryManager.reconcileAndRecover();
+      expect(enforcementPort.stopCalls, equals(1));
+      expect(disabledResult.action, equals(FocusRecoveryAction.orphanedStopped));
+
+      // Subcase B: Master enabled, but exact sessionId already completed/cancelled in DB
+      await _setMasterSwitch(true);
+      final endedSession = FocusSessionState(
+        sessionId: 'sched_default_quran_reading_ended',
+        wardType: FocusWardType.quranReading,
+        status: FocusSessionStatus.completed,
+        startTime: DateTime.now().subtract(const Duration(minutes: 15)),
+        endTime: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+      await repository.archiveSession(endedSession);
+
+      enforcementPort.isRunning = true;
+      enforcementPort.activeSessionId = 'sched_default_quran_reading_ended';
+      enforcementPort.activeWardTitle = 'ورد القرآن الكريم';
+      enforcementPort.state = NativeEnforcementState.active;
+
+      final endedResult = await recoveryManager.reconcileAndRecover();
+      expect(enforcementPort.stopCalls, equals(2));
+      expect(endedResult.action, equals(FocusRecoveryAction.orphanedStopped));
     });
   });
 }

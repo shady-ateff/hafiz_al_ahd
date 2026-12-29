@@ -1,15 +1,19 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/DI/service_locator.dart';
 import '../entities/focus_enforcement_operation.dart';
+import '../entities/focus_enforcement_status.dart';
 import '../entities/focus_session_progress.dart';
 import '../entities/focus_session_state.dart';
+import '../entities/focus_session_status.dart';
 import '../entities/focus_ward_type.dart';
+import '../entities/quran_reading_goal.dart';
 import '../ports/focus_enforcement_port.dart';
 import '../repositories/focus_session_repository.dart';
 
 enum FocusRecoveryAction {
   idle,
   resumed,
+  adopted,
   enforcementRestored,
   conflictResolved,
   orphanedStopped,
@@ -41,6 +45,17 @@ class FocusRecoveryResult {
         session: session,
         progress: progress,
         message: 'Active session successfully restored with matching native state.',
+      );
+
+  factory FocusRecoveryResult.adopted({
+    required FocusSessionState session,
+    FocusSessionProgress? progress,
+  }) =>
+      FocusRecoveryResult(
+        action: FocusRecoveryAction.adopted,
+        session: session,
+        progress: progress,
+        message: 'Active native session adopted into Dart repository and state.',
       );
 
   factory FocusRecoveryResult.enforcementRestored({
@@ -97,6 +112,68 @@ class FocusSessionRecoveryManager {
     }
   }
 
+  Future<int> _getQuranGoalPages() async {
+    try {
+      final p = prefs ??
+          (sl.isRegistered<SharedPreferences>()
+              ? sl<SharedPreferences>()
+              : await SharedPreferences.getInstance());
+      final pages = p.getInt('focus_quran_target_pages') ?? 2;
+      return pages > 0 ? pages : 2;
+    } catch (_) {
+      return 2;
+    }
+  }
+
+  FocusWardType _resolveWardType(FocusEnforcementStatus status) {
+    final rawType = status.wardType?.trim();
+    if (rawType != null && rawType.isNotEmpty) {
+      for (final w in FocusWardType.values) {
+        if (w.name.toLowerCase() == rawType.toLowerCase()) {
+          return w;
+        }
+      }
+    }
+
+    final title = (status.wardTitle ?? '').trim().toLowerCase();
+    if (title.contains('قرآن') ||
+        title.contains('كهف') ||
+        title.contains('مصحف') ||
+        title.contains('quran')) {
+      return FocusWardType.quranReading;
+    }
+    if (title.contains('صباح') || title.contains('morning')) {
+      return FocusWardType.morningAzkar;
+    }
+    if (title.contains('مساء') || title.contains('evening')) {
+      return FocusWardType.eveningAzkar;
+    }
+    if (title.contains('صلاة') || title.contains('prayer')) {
+      return FocusWardType.postPrayerAzkar;
+    }
+
+    final sid = (status.sessionId ?? '').toLowerCase();
+    if (sid.contains('quran')) return FocusWardType.quranReading;
+    if (sid.contains('morning')) return FocusWardType.morningAzkar;
+    if (sid.contains('evening')) return FocusWardType.eveningAzkar;
+    if (sid.contains('prayer')) return FocusWardType.postPrayerAzkar;
+
+    return FocusWardType.custom;
+  }
+
+  bool _isAdoptableNativeSession(FocusEnforcementStatus status) {
+    final sid = status.sessionId?.trim() ?? '';
+    final title = status.wardTitle?.trim() ?? '';
+    final type = status.wardType?.trim() ?? '';
+    return sid.startsWith('sched_') || title.isNotEmpty || type.isNotEmpty;
+  }
+
+  Future<bool> _isSessionExplicitlyEnded(String? sessionId) async {
+    if (sessionId == null || sessionId.isEmpty) return false;
+    final history = await repository.getSessionHistory(limit: 50);
+    return history.any((s) => s.sessionId == sessionId && s.isTerminal);
+  }
+
   /// Executes full state reconciliation and pending operations processing.
   Future<FocusRecoveryResult> reconcileAndRecover() async {
     // 1. Process any pending/failed operations first (Crash Consistency)
@@ -112,18 +189,38 @@ class FocusSessionRecoveryManager {
       final progress = await repository.getProgress(activeSession.sessionId);
 
       if (nativeStatus.isRunning) {
+        if (!masterEnabled) {
+          await enforcementPort.stopEnforcement();
+          return FocusRecoveryResult.orphanedStopped();
+        }
         if (nativeStatus.sessionId == activeSession.sessionId) {
-          // Healthy Match: IDs match and service is active
+          // Healthy Match: sync any native-side snooze updates into Dart DB
+          final nativeSnoozeCount =
+              (2 - nativeStatus.snoozeRemaining).clamp(0, activeSession.maxSnoozeCount);
+          final targetSnoozeCount = nativeSnoozeCount > activeSession.snoozeCount
+              ? nativeSnoozeCount
+              : activeSession.snoozeCount;
+          final targetStatus = nativeStatus.isSnoozed
+              ? FocusSessionStatus.snoozed
+              : FocusSessionStatus.active;
+
+          var syncedSession = activeSession;
+          if (targetSnoozeCount != activeSession.snoozeCount ||
+              targetStatus != activeSession.status) {
+            syncedSession = activeSession.copyWith(
+              snoozeCount: targetSnoozeCount,
+              status: targetStatus,
+            );
+            await repository.saveActiveSession(syncedSession, progress: progress);
+          }
+
           return FocusRecoveryResult.resumed(
-            session: activeSession,
+            session: syncedSession,
             progress: progress,
           );
         } else {
           // Session ID Mismatch: Native service belongs to an old/different session
           await enforcementPort.stopEnforcement();
-          if (!masterEnabled) {
-            return FocusRecoveryResult.orphanedStopped();
-          }
           await enforcementPort.startEnforcement(
             sessionId: activeSession.sessionId,
             wardTitle: activeSession.wardType.displayName,
@@ -147,14 +244,55 @@ class FocusSessionRecoveryManager {
       }
     } else {
       // No active session in DB
-      if (nativeStatus.isRunning) {
-        // Orphaned enforcement shield running without active session!
-        // Stop it immediately so user is never locked out.
-        await enforcementPort.stopEnforcement();
-        return FocusRecoveryResult.orphanedStopped();
-      } else {
+      if (!nativeStatus.isRunning) {
         return FocusRecoveryResult.idle();
       }
+
+      if (!masterEnabled ||
+          await _isSessionExplicitlyEnded(nativeStatus.sessionId) ||
+          !_isAdoptableNativeSession(nativeStatus)) {
+        // Master disabled, explicitly completed/cancelled in DB, or unidentifiable ghost
+        await enforcementPort.stopEnforcement();
+        return FocusRecoveryResult.orphanedStopped();
+      }
+
+      // Adopt running native session (e.g. started by FocusAlarmReceiver while Flutter was dead/unhydrated)
+      final adoptedSessionId =
+          (nativeStatus.sessionId != null && nativeStatus.sessionId!.isNotEmpty)
+              ? nativeStatus.sessionId!
+              : 'native_${DateTime.now().millisecondsSinceEpoch}';
+      final wardType = _resolveWardType(nativeStatus);
+      final nativeSnoozeCount = (2 - nativeStatus.snoozeRemaining).clamp(0, 2);
+      final adoptedStatus = nativeStatus.isSnoozed
+          ? FocusSessionStatus.snoozed
+          : FocusSessionStatus.active;
+      final quranGoal = wardType == FocusWardType.quranReading
+          ? QuranReadingGoal.pageCount(await _getQuranGoalPages())
+          : null;
+
+      final adoptedSession = FocusSessionState(
+        sessionId: adoptedSessionId,
+        wardType: wardType,
+        status: adoptedStatus,
+        startTime: nativeStatus.startedAt ?? DateTime.now(),
+        snoozeCount: nativeSnoozeCount,
+        maxSnoozeCount: 2,
+        quranGoal: quranGoal,
+      );
+      final initialProgress = FocusSessionProgress.initial(
+        sessionId: adoptedSessionId,
+        quranGoal: quranGoal,
+      );
+
+      await repository.saveActiveSession(
+        adoptedSession,
+        progress: initialProgress,
+      );
+
+      return FocusRecoveryResult.adopted(
+        session: adoptedSession,
+        progress: initialProgress,
+      );
     }
   }
 
