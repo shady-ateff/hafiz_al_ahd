@@ -49,6 +49,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            resValue("string", "app_name", "حافظ العهد Dev")
+        }
         release {
             // استخدام الختم الرسمي (release) بدلاً من الديباج لكي يقبله جوجل بلاي
             signingConfig = signingConfigs.getByName("release")

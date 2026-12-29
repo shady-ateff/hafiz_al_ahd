@@ -296,7 +296,7 @@ class _AppState extends State<App>
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: true,
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,

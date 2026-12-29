@@ -128,6 +128,7 @@ Future<void> updateNativeWidgets(
   await HomeWidget.updateWidget(
     name: 'PrayerWidgetProvider',
     androidName: 'PrayerWidgetProvider',
+    qualifiedAndroidName: 'com.shadyatef.hafiz_alahd.PrayerWidgetProvider',
   );
 }
 
