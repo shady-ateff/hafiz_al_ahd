@@ -30,12 +30,14 @@ Future<void> bootstrap(List<String> args) async {
   // ---------------------------------------------------------
   tz.initializeTimeZones();
   try {
-    final TimezoneInfo timeZoneName = await FlutterTimezone.getLocalTimezone();
+    final TimezoneInfo timeZoneInfo = await FlutterTimezone.getLocalTimezone();
+    final String identifier = timeZoneInfo.identifier.trim();
     tz.setLocalLocation(
-      tz.getLocation(timeZoneName.localizedName?.name ?? 'UTC'),
+      tz.getLocation(identifier.isNotEmpty ? identifier : 'UTC'),
     );
   } catch (e) {
-    tz.setLocalLocation(tz.getLocation('UTC')); // احتياطي
+    log('⚠️ Failed to resolve local timezone, falling back to UTC: $e');
+    tz.setLocalLocation(tz.getLocation('UTC'));
   }
 
   // ---------------------------------------------------------

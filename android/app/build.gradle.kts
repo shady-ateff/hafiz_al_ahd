@@ -57,7 +57,9 @@ android {
         release {
             // استخدام الختم الرسمي (release) بدلاً من الديباج لكي يقبله جوجل بلاي
             signingConfig = signingConfigs.getByName("release")
-            
+            isMinifyEnabled = true
+            isShrinkResources = true
+
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

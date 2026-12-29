@@ -187,7 +187,9 @@ class NotificationRepositoryImpl implements BaseNotificationRepository {
 
   @override
   Future<void> initialize() async {
-    tz.initializeTimeZones();
+    if (tz.timeZoneDatabase.locations.isEmpty) {
+      tz.initializeTimeZones();
+    }
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@drawable/ic_stat_icon');
