@@ -34,6 +34,9 @@ class FocusScheduleCoordinator {
         triggerAt: nextTrigger,
         wardTitle: schedule.title,
         wardType: schedule.wardType,
+        hour: schedule.hour,
+        minute: schedule.minute,
+        daysOfWeek: schedule.daysOfWeek,
       );
       return nextTrigger;
     } else {
@@ -64,6 +67,9 @@ class FocusScheduleCoordinator {
       triggerAt: nextTrigger,
       wardTitle: schedule.title,
       wardType: schedule.wardType,
+      hour: schedule.hour,
+      minute: schedule.minute,
+      daysOfWeek: schedule.daysOfWeek,
     );
 
     return nextTrigger;
@@ -75,8 +81,14 @@ class FocusScheduleCoordinator {
     await _repository.deleteSchedule(scheduleId);
   }
 
+  /// Synchronizes the global master switch state with the native alarm engine.
+  Future<void> setMasterEnabled(bool enabled) async {
+    await _schedulingPort.setMasterEnabled(enabled);
+  }
+
   /// Cancels all active platform alarms across all schedules (e.g. when master switch is disabled).
   Future<void> cancelAllSchedules() async {
+    await _schedulingPort.setMasterEnabled(false);
     final allSchedules = await _repository.getAllSchedules();
     for (final schedule in allSchedules) {
       await _schedulingPort.cancelAlarm(schedule.id);
@@ -85,6 +97,7 @@ class FocusScheduleCoordinator {
 
   /// Resynchronizes all enabled schedules with the platform (e.g. upon app launch or time sync).
   Future<Map<String, DateTime>> syncAllSchedules({DateTime? referenceNow}) async {
+    await _schedulingPort.setMasterEnabled(true);
     final now = referenceNow ?? DateTime.now();
     final enabledSchedules = await _repository.getEnabledSchedules();
     final results = <String, DateTime>{};
@@ -96,6 +109,9 @@ class FocusScheduleCoordinator {
         triggerAt: nextTrigger,
         wardTitle: schedule.title,
         wardType: schedule.wardType,
+        hour: schedule.hour,
+        minute: schedule.minute,
+        daysOfWeek: schedule.daysOfWeek,
       );
       results[schedule.id] = nextTrigger;
     }
@@ -117,6 +133,9 @@ class FocusScheduleCoordinator {
         triggerAt: nextTrigger,
         wardTitle: schedule.title,
         wardType: schedule.wardType,
+        hour: schedule.hour,
+        minute: schedule.minute,
+        daysOfWeek: schedule.daysOfWeek,
       );
       return nextTrigger;
     }

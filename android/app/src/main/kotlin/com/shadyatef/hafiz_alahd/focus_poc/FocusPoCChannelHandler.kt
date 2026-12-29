@@ -171,19 +171,32 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
                     ?: (call.argument<Number>("triggerAtMillis")?.toLong() ?: 0L)
                 val wardTitle = call.argument<String>("wardTitle") ?: "ورد التركيز"
                 val wardType = call.argument<String>("wardType") ?: "morningAdhkar"
+                val hour = call.argument<Number>("hour")?.toInt()
+                val minute = call.argument<Number>("minute")?.toInt()
+                val rawDays = call.argument<List<*>>("daysOfWeek")
+                val daysOfWeek = rawDays?.mapNotNull { (it as? Number)?.toInt() }?.ifEmpty { null }
 
                 if (scheduleId.isEmpty() || triggerAtMillis <= 0L) {
                     result.error("INVALID_ARGS", "Missing scheduleId or triggerAtMillis", null)
                 } else {
                     val scheduled = FocusAlarmScheduler.scheduleExactAlarm(
-                        context,
-                        scheduleId,
-                        triggerAtMillis,
-                        wardTitle,
-                        wardType
+                        context = context,
+                        scheduleId = scheduleId,
+                        triggerAtMillis = triggerAtMillis,
+                        wardTitle = wardTitle,
+                        wardType = wardType,
+                        hour = hour,
+                        minute = minute,
+                        daysOfWeek = daysOfWeek,
                     )
                     result.success(scheduled)
                 }
+            }
+
+            "setMasterEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                FocusAlarmScheduler.setMasterEnabled(context, enabled)
+                result.success(true)
             }
 
             "cancelAlarm" -> {

@@ -14,12 +14,35 @@ class FocusAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
         const val EXTRA_WARD_TITLE = "extra_ward_title"
         const val EXTRA_WARD_TYPE = "extra_ward_type"
+        const val EXTRA_BOOT_GRACE_DISPATCHED = "extra_boot_grace_dispatched"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
         val scheduleId = intent?.getStringExtra(EXTRA_SCHEDULE_ID) ?: "default_schedule"
         val wardTitle = intent?.getStringExtra(EXTRA_WARD_TITLE) ?: "أذكار الصباح"
         val wardType = intent?.getStringExtra(EXTRA_WARD_TYPE) ?: "morningAdhkar"
+        val fromBootGrace = intent?.getBooleanExtra(EXTRA_BOOT_GRACE_DISPATCHED, false) ?: false
+
+        if (!FocusAlarmScheduler.isMasterEnabled(context)) {
+            Log.i(TAG, "Master switch disabled -> ignoring focus alarm $scheduleId")
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (!fromBootGrace) {
+            val existingEntry = FocusAlarmScheduler.getScheduleEntry(context, scheduleId)
+            if (existingEntry != null) {
+                val scheduledTrigger = existingEntry.optLong("triggerAtMillis", 0L)
+                val lastFired = existingEntry.optLong("lastFiredAtMillis", 0L)
+                if (scheduledTrigger > 0L && lastFired >= scheduledTrigger && (now - lastFired) < 60_000L) {
+                    Log.i(TAG, "Ignoring duplicate alarm trigger for $scheduleId (lastFired=$lastFired)")
+                    return
+                }
+            }
+
+            // Advance recurring schedule or purge stale one-off immediately, even when Flutter is closed
+            FocusAlarmScheduler.onAlarmFired(context, scheduleId, now)
+        }
 
         Log.i(TAG, "Alarm triggered for schedule: $scheduleId ($wardTitle, $wardType)")
 

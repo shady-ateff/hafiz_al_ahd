@@ -80,6 +80,7 @@ class FocusSettingsCubit extends Cubit<FocusSettingsState> {
       await p.setBool(kFocusModeMasterEnabledKey, isEnabled);
       emit(state.copyWith(isFocusModeMasterEnabled: isEnabled));
 
+      await scheduleCoordinator.setMasterEnabled(isEnabled);
       if (!isEnabled) {
         await scheduleCoordinator.cancelAllSchedules();
         if (state.hasActiveSession) {

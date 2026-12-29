@@ -89,6 +89,18 @@ class FocusPoCChannel {
     return res ?? false;
   }
 
+  /// Synchronizes the focus mode master switch state with native alarm receivers.
+  static Future<bool> setMasterEnabled(bool enabled) async {
+    try {
+      final res = await _methodChannel.invokeMethod<bool>('setMasterEnabled', {
+        'enabled': enabled,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Checks if the native service is actively running
   static Future<bool> isServiceRunning() async {
     final res = await _methodChannel.invokeMethod<bool>('isServiceRunning');

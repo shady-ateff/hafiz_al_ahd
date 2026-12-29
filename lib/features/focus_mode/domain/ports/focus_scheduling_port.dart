@@ -9,7 +9,13 @@ abstract class FocusSchedulingPort {
     required DateTime triggerAt,
     required String wardTitle,
     required FocusWardType wardType,
+    int? hour,
+    int? minute,
+    List<int>? daysOfWeek,
   });
+
+  /// Synchronizes the global Focus Mode master toggle with native scheduling.
+  Future<bool> setMasterEnabled(bool enabled);
 
   /// Cancels an existing scheduled alarm by scheduleId.
   Future<bool> cancelAlarm(String scheduleId);

@@ -129,13 +129,20 @@ class FocusPoCService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val action = intent?.action ?: ACTION_START
+        val action = intent?.action
+        if (action == null) {
+            Log.w(TAG, "onStartCommand received null intent/action -> ignoring")
+            if (!isRunning) {
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         Log.i(TAG, "onStartCommand received action: $action")
 
         when (action) {
             ACTION_START -> {
-                currentWardTitle = intent?.getStringExtra(EXTRA_WARD_TITLE) ?: "أذكار الصباح"
-                currentSessionId = intent?.getStringExtra(EXTRA_SESSION_ID)
+                currentWardTitle = intent.getStringExtra(EXTRA_WARD_TITLE) ?: "أذكار الصباح"
+                currentSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
                 startedAtMillis = System.currentTimeMillis()
                 isRunning = true
                 isSnoozedState = false
@@ -154,8 +161,14 @@ class FocusPoCService : Service() {
                 stopMonitoring(reason = "USER_STOPPED_FROM_APP")
             }
             ACTION_SNOOZE -> {
-                val minutes = intent?.getIntExtra(EXTRA_SNOOZE_MINUTES, 5) ?: 5
+                val minutes = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 5)
                 handleSnooze(minutes)
+            }
+            else -> {
+                Log.w(TAG, "onStartCommand received unknown action: $action -> ignoring")
+                if (!isRunning) {
+                    stopSelf()
+                }
             }
         }
 

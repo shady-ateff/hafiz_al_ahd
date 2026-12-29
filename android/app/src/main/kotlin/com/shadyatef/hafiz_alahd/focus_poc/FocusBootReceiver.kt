@@ -22,7 +22,7 @@ class FocusBootReceiver : BroadcastReceiver() {
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON" -> {
                 Log.i(TAG, "Restoring and rescheduling exact focus alarms after $action")
-                FocusAlarmScheduler.rescheduleAllOnBoot(context)
+                FocusAlarmScheduler.rescheduleAllOnBoot(context, action)
             }
             else -> {
                 Log.d(TAG, "Unhandled action: $action")

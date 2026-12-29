@@ -78,6 +78,15 @@ class _AppState extends State<App>
           if (ward != null && ward.isNotEmpty) {
             FocusDeepLinkManager.navigateToWard(ward);
           }
+        } else if (event['type'] == 'onScheduleFired') {
+          final scheduleId = event['scheduleId'] as String?;
+          if (scheduleId != null &&
+              scheduleId.isNotEmpty &&
+              sl.isRegistered<FocusScheduleCoordinator>()) {
+            unawaited(
+              sl<FocusScheduleCoordinator>().onScheduleFired(scheduleId),
+            );
+          }
         }
       });
 
@@ -154,8 +163,14 @@ class _AppState extends State<App>
         }
       }
       _syncCoordinatorWithNativeIfRunning();
-      if (isMasterEnabled && sl.isRegistered<FocusScheduleCoordinator>()) {
-        await sl<FocusScheduleCoordinator>().syncAllSchedules();
+      if (sl.isRegistered<FocusScheduleCoordinator>()) {
+        if (isMasterEnabled) {
+          await sl<FocusScheduleCoordinator>().setMasterEnabled(true);
+          await sl<FocusScheduleCoordinator>().syncAllSchedules();
+        } else {
+          await sl<FocusScheduleCoordinator>().setMasterEnabled(false);
+          await sl<FocusScheduleCoordinator>().cancelAllSchedules();
+        }
       }
       if (sl.isRegistered<FocusAppManagerCoordinator>()) {
         await sl<FocusAppManagerCoordinator>().syncAllExemptionsToNative();
