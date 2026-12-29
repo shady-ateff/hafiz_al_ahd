@@ -539,9 +539,8 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> onTaskRemoved() async {
-    // Persist position and stop playback when app task is swiped away
+    // Persist playback position while keeping background Quran playback active on task swipe-away
     await _persistPosition();
-    await stop();
     await super.onTaskRemoved();
   }
 

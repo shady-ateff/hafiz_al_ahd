@@ -474,9 +474,28 @@ void main() {
       await pumpEventQueue();
       expect(repo.lastSavedPos?.positionMs, 14000);
 
+      player.stopCalled = false;
       player.currentPos = const Duration(milliseconds: 4000);
       await handler.onTaskRemoved();
       expect(repo.lastSavedPos?.positionMs, 4000);
+      expect(player.stopCalled, isFalse);
+    });
+
+    test('onTaskRemoved persists active playback position and preserves playback without calling stop', () async {
+      await handler.playSurah(surahAudio: testSurah1);
+      player.emitStatus(QuranPlaybackStatus.playing);
+      await pumpEventQueue();
+
+      player.stopCalled = false;
+      player.currentPos = const Duration(milliseconds: 12000);
+
+      await handler.onTaskRemoved();
+
+      expect(repo.lastSavedPos?.surahNumber, 1);
+      expect(repo.lastSavedPos?.positionMs, 12000);
+      expect(player.stopCalled, isFalse);
+      expect(player.isPlaying, isTrue);
+      expect(handler.playbackState.value.playing, isTrue);
     });
 
     test('AudioInterruptionType.duck ducks volume to 0.2 and restores to 1.0 on end', () async {
