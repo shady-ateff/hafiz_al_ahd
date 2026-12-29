@@ -91,12 +91,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- 👈 إعلان الـ Service الخاصة بالـ Foreground Service وتحديد نوعها لأندرويد 14+ -->
-        <service
-            android:name="id.flutter.flutter_background_service.BackgroundService"
-            android:foregroundServiceType="specialUse"
-            android:exported="true" />
-
         <!-- Audio Service for Quran Background Playback & Media Notification (QA.3) -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"

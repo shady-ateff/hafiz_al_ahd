@@ -8,6 +8,7 @@ import 'package:hafiz_al_ahd/features/home/domain/entities/next_pray_time.dart';
 import 'package:hafiz_al_ahd/features/home/domain/entities/prayer_times_entity.dart';
 import 'package:hafiz_al_ahd/features/home/domain/usecases/get_cached_location_usecase.dart';
 import 'package:hafiz_al_ahd/features/home/domain/usecases/get_prayer_times_use_case.dart';
+import 'package:hafiz_al_ahd/features/notifications/domain/entities/calendar_alarm_id_contract.dart';
 import 'package:hafiz_al_ahd/features/settings/domain/usecases/get_iqama_delays_usecase.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:hafiz_al_ahd/core/services/native_alarm_service.dart';
@@ -145,7 +146,7 @@ Future<void> scheduleNextAlarm(
   if (nextNextPrayer.time != null) {
     await NativeAlarmService.scheduleNativeSyncAlarm(
       triggerTimeMillis: targetTime.millisecondsSinceEpoch,
-      notificationId: 999,
+      notificationId: CalendarAlarmIdContract.reservedForegroundServiceId,
       notificationTitle: nextNextPrayer.isIqama
           ? 'الإقامة القادمة: ${nextNextPrayer.name}'
           : 'الصلاة القادمة: ${nextNextPrayer.name}',

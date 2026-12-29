@@ -1073,7 +1073,7 @@ void main() {
         id: CalendarAlarmIdContract.reservedTestAlarmId, // 888
         title: 'إشعار تجريبي 🚀',
         body: 'أذان تجريبي',
-        scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+        scheduledTime: DateTime.now().add(const Duration(seconds: 8)),
         assetAudioPath: 'assets/sounds/adhan.mp3',
       );
 

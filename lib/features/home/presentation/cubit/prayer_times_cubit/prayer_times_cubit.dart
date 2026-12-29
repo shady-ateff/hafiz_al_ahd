@@ -12,6 +12,7 @@ import 'package:hafiz_al_ahd/features/home/domain/usecases/get_prayer_times_use_
 import 'package:hafiz_al_ahd/features/home/domain/usecases/save_location_usecase.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_states.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/entities/audio_source_config.dart';
+import 'package:hafiz_al_ahd/features/notifications/domain/entities/calendar_alarm_id_contract.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/entities/prayer_alarm_config.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/services/playable_audio_resolver.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/usecases/cancel_all_notfication_usecase.dart';
@@ -196,7 +197,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     // 3. تحديث الإشعار الثابت (Sticky Notification)
     if (nextPrayer.time != null) {
       await showStickyNotificationUseCase.execute(
-        id: 999,
+        id: CalendarAlarmIdContract.reservedForegroundServiceId,
         title: nextPrayer.isIqama
             ? 'الإقامة القادمة: ${nextPrayer.name}'
             : 'الصلاة القادمة: ${nextPrayer.name}',
@@ -348,7 +349,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
         id: 888,
         title: 'إشعار تجريبي 🚀',
         body: 'عاش يا هندسة! الأذان شغال بالصوت المختار بباكيدج alarm المحمي.',
-        scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+        scheduledTime: DateTime.now().add(const Duration(seconds: 8)),
         assetAudioPath: audioPath,
         volume: volume,
         enableVibration: enableVibration,
@@ -379,7 +380,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
           id: 888,
           title: 'إشعار تجريبي 🚀',
           body: 'عاش يا هندسة! الإقامة شغالة بالصوت المخصص.',
-          scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+          scheduledTime: DateTime.now().add(const Duration(seconds: 8)),
           assetAudioPath: customIqamaPath,
           androidFullScreenIntent: false,
         );
@@ -388,7 +389,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
           id: 888,
           title: 'إشعار تجريبي 🚀',
           body: 'عاش يا هندسة! الإشعارات شغالة في الخلفية زي الفل.',
-          scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+          scheduledTime: DateTime.now().add(const Duration(seconds: 8)),
           soundName: 'iqama_sound',
         );
       }

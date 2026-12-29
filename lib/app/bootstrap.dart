@@ -12,7 +12,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:hafiz_al_ahd/core/services/background_service_manager.dart'; // 👈 استيراد خدمة الخلفية
 import 'package:hafiz_al_ahd/core/services/desktop_window_service.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart' as di;
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
@@ -25,7 +24,6 @@ Future<void> bootstrap(List<String> args) async {
 
   if (Platform.isAndroid || Platform.isIOS) {
     await Alarm.init(); //idk what differs this with AndroidAlarmManager
-    await BackgroundServiceManager.initializeService(); // 👈 تهيئة خدمة الخلفية الحقيقية (للإشعار الثابت)
   }
   // ---------------------------------------------------------
   // 1. تهيئة المنطقة الزمنية (عشان نمنع ضرب الإشعارات كلها مع بعض)

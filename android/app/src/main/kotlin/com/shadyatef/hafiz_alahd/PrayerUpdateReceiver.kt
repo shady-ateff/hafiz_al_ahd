@@ -1,5 +1,6 @@
 package com.shadyatef.hafiz_alahd
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -23,7 +24,7 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
         val maghrib = intent.getStringExtra("maghrib_time") ?: "--:--"
         val isha = intent.getStringExtra("isha_time") ?: "--:--"
 
-        val notificationId = intent.getIntExtra("notification_id", 888)
+        val notificationId = intent.getIntExtra("notification_id", 8888)
         val notificationTitle = intent.getStringExtra("notification_title") ?: nextPrayerName
         val notificationBody = intent.getStringExtra("notification_body") ?: "الصلاة القادمة"
 
@@ -70,6 +71,22 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
             val safeIcon = context.resources.getIdentifier("ic_stat_icon", "drawable", context.packageName).takeIf { it != 0 } ?: R.mipmap.ic_launcher
             val largeIconBitmap = android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
 
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    "sticky_countdown_channel_v1",
+                    "العد التنازلي للصلاة",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "يعرض الوقت المتبقي للصلاة القادمة"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
+
             // بناء الإشعار
             val builder = NotificationCompat.Builder(context, "sticky_countdown_channel_v1")
                 .setContentTitle(notificationTitle)
@@ -78,18 +95,23 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
                 .setLargeIcon(largeIconBitmap)
                 .setOngoing(true)
                 .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
                 .setShowWhen(true)
                 .setWhen(nextPrayerMillis)
                 .setUsesChronometer(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(pendingTapIntent) // 👈 دلوقتي هيقرأها من غير مشاكل
                 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 builder.setChronometerCountDown(true)
             }
 
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.notify(notificationId, builder.build())
+            if (notificationId != 999) {
+                notificationManager.cancel(999)
+            }
         }
     }
 }
