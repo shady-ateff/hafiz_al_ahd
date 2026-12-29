@@ -5,16 +5,21 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -25,11 +30,28 @@ class FocusPoCService : Service() {
     private val CHANNEL_ID = "focus_poc_service_channel"
 
     private var serviceJob: Job? = null
-    private val serviceScope = CoroutineScope(Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private lateinit var usageStatsPoller: UsageStatsPoller
     private lateinit var overlayShieldManager: OverlayShieldManager
-    private var wakeLock: PowerManager.WakeLock? = null
+    private var isScreenReceiverRegistered = false
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    Log.i(TAG, "Screen OFF -> pausing monitoring polling loop")
+                    pauseMonitoringLoop()
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    if (isMonitoringActive) {
+                        Log.i(TAG, "Screen interactive (${intent.action}) -> resuming monitoring loop")
+                        startMonitoringLoop()
+                    }
+                }
+            }
+        }
+    }
 
     private var currentWardTitle: String = "أذكار الصباح"
     private var isMonitoringActive = false
@@ -92,7 +114,18 @@ class FocusPoCService : Service() {
             handleSnooze(5)
         }
 
-        acquireWakeLock()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            screenStateReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        isScreenReceiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -110,7 +143,12 @@ class FocusPoCService : Service() {
                 snoozeUntilMillis = 0L
                 snoozeCount = 0
                 startForegroundWithNotification()
-                startMonitoringLoop()
+                FocusPoCChannelHandler.notifyEvent("SESSION_STARTED", mapOf("wardTitle" to currentWardTitle))
+                if (isScreenInteractive()) {
+                    startMonitoringLoop()
+                } else {
+                    Log.i(TAG, "Screen is off; monitoring loop will start when screen turns on")
+                }
             }
             ACTION_STOP -> {
                 stopMonitoring(reason = "USER_STOPPED_FROM_APP")
@@ -144,6 +182,8 @@ class FocusPoCService : Service() {
             .setContentText("الحافظ يراقب الورد لمساعدتك على الالتزام بعهدك.")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setContentIntent(launchPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -174,11 +214,19 @@ class FocusPoCService : Service() {
         Log.i(TAG, "Service started in foreground")
     }
 
-    private fun startMonitoringLoop() {
+    private fun pauseMonitoringLoop() {
         serviceJob?.cancel()
+        serviceJob = null
+    }
+
+    private fun isScreenInteractive(): Boolean {
+        return (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+    }
+
+    private fun startMonitoringLoop() {
+        if (serviceJob?.isActive == true) return
         serviceJob = serviceScope.launch {
             Log.i(TAG, "Monitoring loop started (interval: 3000ms)")
-            FocusPoCChannelHandler.notifyEvent("SESSION_STARTED", mapOf("wardTitle" to currentWardTitle))
 
             while (isActive && isMonitoringActive) {
                 try {
@@ -292,6 +340,8 @@ class FocusPoCService : Service() {
                 .setContentText("انقر للعودة للورد. ($snoozeNote).")
                 .setSmallIcon(android.R.drawable.ic_popup_sync)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
                 .setContentIntent(launchPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -319,6 +369,8 @@ class FocusPoCService : Service() {
                 .setContentText("الحافظ يراقب الورد لمساعدتك على الالتزام بعهدك.")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
                 .setContentIntent(launchPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -370,34 +422,16 @@ class FocusPoCService : Service() {
         stopSelf()
     }
 
-    private fun acquireWakeLock() {
-        try {
-            val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HafizAlAhd:FocusPoCWakeLock")
-            wakeLock?.acquire(60 * 60 * 1000L) // Max 1 hour
-        } catch (e: Exception) {
-            Log.e(TAG, "Error acquiring wakelock: ${e.message}", e)
-        }
-    }
-
-    private fun releaseWakeLock() {
-        try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error releasing wakelock: ${e.message}", e)
-        }
-    }
-
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "مراقبة جلسة التركيز (PoC)",
+                "مراقبة جلسة التركيز",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "إشعار مستمر يظهر طوال مدة جلسة التركيز النشطة لمتابعة الورد"
+                setSound(null, null)
+                enableVibration(false)
                 setShowBadge(false)
             }
             val manager = getSystemService(NotificationManager::class.java)
@@ -414,8 +448,16 @@ class FocusPoCService : Service() {
         currentSessionId = null
         startedAtMillis = 0L
         snoozeCountVal = 0
-        serviceJob?.cancel()
+        if (isScreenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver)
+            } catch (e: Exception) {
+                Log.w(TAG, "Error unregistering screenStateReceiver: ${e.message}")
+            }
+            isScreenReceiverRegistered = false
+        }
+        pauseMonitoringLoop()
+        serviceScope.cancel()
         overlayShieldManager.hide()
-        releaseWakeLock()
     }
 }
