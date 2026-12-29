@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -53,9 +54,7 @@ class FocusPoCService : Service() {
         }
     }
 
-    private var currentWardTitle: String = "أذكار الصباح"
     private var isMonitoringActive = false
-    private var snoozeUntilMillis: Long = 0L
     private var snoozeCount: Int = 0
     private val MAX_SNOOZE_COUNT: Int = 2
 
@@ -64,6 +63,7 @@ class FocusPoCService : Service() {
         const val ACTION_STOP = "com.shadyatef.hafiz_alahd.focus_poc.STOP"
         const val ACTION_SNOOZE = "com.shadyatef.hafiz_alahd.focus_poc.SNOOZE"
         const val EXTRA_WARD_TITLE = "extra_ward_title"
+        const val EXTRA_WARD_TYPE = "extra_ward_type"
         const val EXTRA_SESSION_ID = "extra_session_id"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
 
@@ -76,6 +76,9 @@ class FocusPoCService : Service() {
         var currentWardTitle: String = "أذكار الصباح"
             private set
 
+        var currentWardType: String? = null
+            private set
+
         var isSnoozedState: Boolean = false
             private set
 
@@ -85,18 +88,35 @@ class FocusPoCService : Service() {
         var startedAtMillis: Long = 0L
             private set
 
+        private var snoozeEndElapsedMillis: Long = 0L
+
+        fun getRemainingSnoozeMillis(): Long {
+            val endElapsed = snoozeEndElapsedMillis
+            if (!isSnoozedState || endElapsed <= 0L) return 0L
+            return (endElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
+
         fun getDetailedStatus(): Map<String, Any?> {
             val stateStr = when {
                 !isRunning -> "stopped"
                 isSnoozedState -> "snoozed"
                 else -> "active"
             }
+            val remainingSnoozeMs = getRemainingSnoozeMillis()
+            val remainingSnoozeSec = (remainingSnoozeMs / 1000L).coerceAtLeast(0L)
             return mapOf(
                 "isRunning" to isRunning,
                 "sessionId" to currentSessionId,
                 "wardTitle" to currentWardTitle,
+                "wardType" to currentWardType,
                 "state" to stateStr,
                 "snoozeRemaining" to (2 - snoozeCountVal).coerceAtLeast(0),
+                "snoozeRemainingSeconds" to remainingSnoozeSec,
+                "snoozeUntilMillis" to if (isSnoozedState && remainingSnoozeMs > 0L) {
+                    System.currentTimeMillis() + remainingSnoozeMs
+                } else {
+                    0L
+                },
                 "startedAt" to (if (startedAtMillis > 0) startedAtMillis else null),
                 "lastError" to null
             )
@@ -141,13 +161,16 @@ class FocusPoCService : Service() {
 
         when (action) {
             ACTION_START -> {
-                currentWardTitle = intent.getStringExtra(EXTRA_WARD_TITLE) ?: "أذكار الصباح"
+                currentWardTitle = intent.getStringExtra(EXTRA_WARD_TITLE)
+                    ?.takeIf { it.isNotBlank() } ?: "أذكار الصباح"
+                currentWardType = intent.getStringExtra(EXTRA_WARD_TYPE)
+                    ?.takeIf { it.isNotBlank() }
                 currentSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
                 startedAtMillis = System.currentTimeMillis()
                 isRunning = true
                 isSnoozedState = false
                 snoozeCountVal = 0
-                snoozeUntilMillis = 0L
+                snoozeEndElapsedMillis = 0L
                 snoozeCount = 0
                 startForegroundWithNotification()
                 FocusPoCChannelHandler.notifyEvent("SESSION_STARTED", mapOf("wardTitle" to currentWardTitle))
@@ -161,6 +184,12 @@ class FocusPoCService : Service() {
                 stopMonitoring(reason = "USER_STOPPED_FROM_APP")
             }
             ACTION_SNOOZE -> {
+                intent.getStringExtra(EXTRA_WARD_TITLE)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { currentWardTitle = it }
+                intent.getStringExtra(EXTRA_WARD_TYPE)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { currentWardType = it }
                 val minutes = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 5)
                 handleSnooze(minutes)
             }
@@ -182,6 +211,7 @@ class FocusPoCService : Service() {
 
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             putExtra("focus_ward_target", currentWardTitle)
+            currentWardType?.let { putExtra(EXTRA_WARD_TYPE, it) }
         }
         val launchPendingIntent = PendingIntent.getActivity(
             this,
@@ -207,6 +237,8 @@ class FocusPoCService : Service() {
             val snoozeIntent = Intent(this, FocusPoCService::class.java).apply {
                 action = ACTION_SNOOZE
                 putExtra(EXTRA_SNOOZE_MINUTES, 5)
+                putExtra(EXTRA_WARD_TITLE, currentWardTitle)
+                currentWardType?.let { putExtra(EXTRA_WARD_TYPE, it) }
             }
             val snoozePendingIntent = PendingIntent.getService(
                 this,
@@ -243,17 +275,18 @@ class FocusPoCService : Service() {
 
             while (isActive && isMonitoringActive) {
                 try {
-                    // Check if in Snooze mode
-                    if (snoozeUntilMillis > 0L) {
-                        if (System.currentTimeMillis() < snoozeUntilMillis) {
-                            val remainingSec = (snoozeUntilMillis - System.currentTimeMillis()) / 1000L
+                    // Check if in Snooze mode using monotonic elapsedRealtime clock
+                    if (isSnoozedState && snoozeEndElapsedMillis > 0L) {
+                        val remainingMillis = getRemainingSnoozeMillis()
+                        if (remainingMillis > 0L) {
+                            val remainingSec = remainingMillis / 1000L
                             Log.d(TAG, "In Snooze mode: ${remainingSec}s remaining")
                             delay(3000)
                             continue
                         } else {
                             // Snooze finished
                             Log.i(TAG, "Snooze duration ended. Resuming active monitoring.")
-                            snoozeUntilMillis = 0L
+                            snoozeEndElapsedMillis = 0L
                             isSnoozedState = false
                             updateNotificationActive()
                             FocusPoCChannelHandler.notifyEvent("SNOOZE_EXPIRED", mapOf(
@@ -317,8 +350,10 @@ class FocusPoCService : Service() {
         snoozeCountVal = snoozeCount
         isSnoozedState = true
         val remainingSnoozes = MAX_SNOOZE_COUNT - snoozeCount
+        val durationMillis = minutes * 60 * 1000L
         Log.w(TAG, "Snooze activated for $minutes minutes. Snooze count: $snoozeCount/$MAX_SNOOZE_COUNT")
-        snoozeUntilMillis = System.currentTimeMillis() + (minutes * 60 * 1000L)
+        snoozeEndElapsedMillis = SystemClock.elapsedRealtime() + durationMillis
+        val dynamicSnoozeUntilWall = System.currentTimeMillis() + getRemainingSnoozeMillis()
         overlayShieldManager.hide()
 
         updateNotificationSnoozed(minutes, remainingSnoozes)
@@ -328,13 +363,16 @@ class FocusPoCService : Service() {
             "durationMinutes" to minutes,
             "snoozeCount" to snoozeCount,
             "remainingSnoozes" to remainingSnoozes,
-            "snoozeUntil" to snoozeUntilMillis
+            "snoozeUntil" to dynamicSnoozeUntilWall
         ))
     }
 
     private fun updateNotificationSnoozed(minutes: Int, remainingSnoozes: Int) {
         try {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                putExtra("focus_ward_target", currentWardTitle)
+                currentWardType?.let { putExtra(EXTRA_WARD_TYPE, it) }
+            }
             val launchPendingIntent = PendingIntent.getActivity(
                 this,
                 0,
@@ -348,6 +386,7 @@ class FocusPoCService : Service() {
                 "هذه آخر غفوة متاحة لليوم"
             }
 
+            val dynamicWhenMillis = System.currentTimeMillis() + getRemainingSnoozeMillis()
             val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("⏳ في وضع الغفوة ($minutes دقائق) — $currentWardTitle")
                 .setContentText("انقر للعودة للورد. ($snoozeNote).")
@@ -355,6 +394,8 @@ class FocusPoCService : Service() {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
+                .setWhen(dynamicWhenMillis)
+                .setShowWhen(false)
                 .setContentIntent(launchPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -369,7 +410,10 @@ class FocusPoCService : Service() {
 
     private fun updateNotificationActive() {
         try {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                putExtra("focus_ward_target", currentWardTitle)
+                currentWardType?.let { putExtra(EXTRA_WARD_TYPE, it) }
+            }
             val launchPendingIntent = PendingIntent.getActivity(
                 this,
                 0,
@@ -394,6 +438,8 @@ class FocusPoCService : Service() {
                 val snoozeIntent = Intent(this, FocusPoCService::class.java).apply {
                     action = ACTION_SNOOZE
                     putExtra(EXTRA_SNOOZE_MINUTES, 5)
+                    putExtra(EXTRA_WARD_TITLE, currentWardTitle)
+                    currentWardType?.let { putExtra(EXTRA_WARD_TYPE, it) }
                 }
                 val snoozePendingIntent = PendingIntent.getService(
                     this,
@@ -417,18 +463,22 @@ class FocusPoCService : Service() {
 
     private fun stopMonitoring(reason: String) {
         Log.i(TAG, "Stopping monitoring. Reason: $reason")
+        val stoppedWardTitle = currentWardTitle
         isMonitoringActive = false
         isRunning = false
         isSnoozedState = false
         currentSessionId = null
+        currentWardTitle = "أذكار الصباح"
+        currentWardType = null
         startedAtMillis = 0L
         snoozeCountVal = 0
+        snoozeEndElapsedMillis = 0L
         serviceJob?.cancel()
         overlayShieldManager.hide()
 
         FocusPoCChannelHandler.notifyEvent("SESSION_STOPPED", mapOf(
             "reason" to reason,
-            "wardTitle" to currentWardTitle
+            "wardTitle" to stoppedWardTitle
         ))
 
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -459,8 +509,11 @@ class FocusPoCService : Service() {
         isRunning = false
         isSnoozedState = false
         currentSessionId = null
+        currentWardTitle = "أذكار الصباح"
+        currentWardType = null
         startedAtMillis = 0L
         snoozeCountVal = 0
+        snoozeEndElapsedMillis = 0L
         if (isScreenReceiverRegistered) {
             try {
                 unregisterReceiver(screenStateReceiver)

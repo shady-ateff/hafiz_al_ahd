@@ -14,7 +14,9 @@ class FocusAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
         const val EXTRA_WARD_TITLE = "extra_ward_title"
         const val EXTRA_WARD_TYPE = "extra_ward_type"
+        const val EXTRA_EXPECTED_TRIGGER_MILLIS = "extra_expected_trigger_millis"
         const val EXTRA_BOOT_GRACE_DISPATCHED = "extra_boot_grace_dispatched"
+        private const val STALE_BROADCAST_WINDOW_MILLIS = 30 * 60 * 1000L
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -29,12 +31,40 @@ class FocusAlarmReceiver : BroadcastReceiver() {
         }
 
         val now = System.currentTimeMillis()
+        val storedEntry = FocusAlarmScheduler.getScheduleEntry(context, scheduleId)
+        val expectedTrigger = intent?.getLongExtra(EXTRA_EXPECTED_TRIGGER_MILLIS, 0L) ?: 0L
+        val storedTrigger = storedEntry?.optLong("triggerAtMillis", 0L) ?: 0L
+        val effectiveTrigger = if (expectedTrigger > 0L) expectedTrigger else storedTrigger
+
+        if (effectiveTrigger > 0L &&
+            !fromBootGrace &&
+            (now - effectiveTrigger) > STALE_BROADCAST_WINDOW_MILLIS
+        ) {
+            Log.w(
+                TAG,
+                "Ignoring stale alarm broadcast for $scheduleId " +
+                    "(effectiveTrigger=$effectiveTrigger, now=$now, ageMs=${now - effectiveTrigger})"
+            )
+            return
+        }
+
+        if (storedEntry != null &&
+            expectedTrigger > 0L &&
+            storedTrigger > now + 60_000L &&
+            expectedTrigger < storedTrigger
+        ) {
+            Log.w(
+                TAG,
+                "Ignoring superseded alarm broadcast for $scheduleId " +
+                    "(expectedTrigger=$expectedTrigger, storedTrigger=$storedTrigger)"
+            )
+            return
+        }
+
         if (!fromBootGrace) {
-            val existingEntry = FocusAlarmScheduler.getScheduleEntry(context, scheduleId)
-            if (existingEntry != null) {
-                val scheduledTrigger = existingEntry.optLong("triggerAtMillis", 0L)
-                val lastFired = existingEntry.optLong("lastFiredAtMillis", 0L)
-                if (scheduledTrigger > 0L && lastFired >= scheduledTrigger && (now - lastFired) < 60_000L) {
+            if (storedEntry != null) {
+                val lastFired = storedEntry.optLong("lastFiredAtMillis", 0L)
+                if (storedTrigger > 0L && lastFired >= storedTrigger && (now - lastFired) < 60_000L) {
                     Log.i(TAG, "Ignoring duplicate alarm trigger for $scheduleId (lastFired=$lastFired)")
                     return
                 }
@@ -59,6 +89,7 @@ class FocusAlarmReceiver : BroadcastReceiver() {
             val serviceIntent = Intent(context, FocusPoCService::class.java).apply {
                 action = FocusPoCService.ACTION_START
                 putExtra(FocusPoCService.EXTRA_WARD_TITLE, wardTitle)
+                putExtra(FocusPoCService.EXTRA_WARD_TYPE, wardType)
                 putExtra(FocusPoCService.EXTRA_SESSION_ID, sessionId)
             }
 

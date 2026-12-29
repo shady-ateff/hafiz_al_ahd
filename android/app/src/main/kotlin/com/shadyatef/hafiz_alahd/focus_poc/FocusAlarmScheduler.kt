@@ -109,6 +109,7 @@ object FocusAlarmScheduler {
                 putExtra(FocusAlarmReceiver.EXTRA_SCHEDULE_ID, scheduleId)
                 putExtra(FocusAlarmReceiver.EXTRA_WARD_TITLE, wardTitle)
                 putExtra(FocusAlarmReceiver.EXTRA_WARD_TYPE, wardType)
+                putExtra(FocusAlarmReceiver.EXTRA_EXPECTED_TRIGGER_MILLIS, triggerAtMillis)
             }
 
             val requestCode = scheduleId.hashCode()
@@ -359,6 +360,7 @@ object FocusAlarmScheduler {
                                     putExtra(FocusAlarmReceiver.EXTRA_SCHEDULE_ID, scheduleId)
                                     putExtra(FocusAlarmReceiver.EXTRA_WARD_TITLE, wardTitle)
                                     putExtra(FocusAlarmReceiver.EXTRA_WARD_TYPE, wardType)
+                                    putExtra(FocusAlarmReceiver.EXTRA_EXPECTED_TRIGGER_MILLIS, triggerAtMillis)
                                     putExtra(FocusAlarmReceiver.EXTRA_BOOT_GRACE_DISPATCHED, true)
                                 }
                                 onAlarmFired(context, scheduleId, now)
