@@ -26,8 +26,14 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
 
     companion object {
         var pendingWardIntent: String? = null
+        var pendingWardType: String? = null
         private var eventSink: EventChannel.EventSink? = null
         private val staticHandler = Handler(Looper.getMainLooper())
+
+        fun setPendingWardTarget(wardTitle: String?, wardType: String?) {
+            pendingWardIntent = wardTitle?.takeIf { it.isNotBlank() }
+            pendingWardType = wardType?.takeIf { it.isNotBlank() }
+        }
 
         fun notifyEvent(eventType: String, data: Map<String, Any>) {
             staticHandler.post {
@@ -149,7 +155,23 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
             "getPendingWardIntent" -> {
                 val target = pendingWardIntent
                 pendingWardIntent = null
+                pendingWardType = null
                 result.success(target)
+            }
+
+            "getPendingWardTarget" -> {
+                val title = pendingWardIntent
+                val type = pendingWardType
+                pendingWardIntent = null
+                pendingWardType = null
+                if (title.isNullOrBlank()) {
+                    result.success(null)
+                } else {
+                    result.success(mapOf(
+                        "wardTitle" to title,
+                        "wardType" to type
+                    ))
+                }
             }
 
             "getEnforcementStatus" -> {

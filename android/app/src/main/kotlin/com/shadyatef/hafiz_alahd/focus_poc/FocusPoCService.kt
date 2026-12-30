@@ -311,7 +311,7 @@ class FocusPoCService : Service() {
                         if (!overlayShieldManager.isShowing()) {
                             val remainingSnoozes = MAX_SNOOZE_COUNT - snoozeCount
                             Log.w(TAG, "Restricted app active ($currentPkg) -> Showing shield (Remaining snoozes: $remainingSnoozes)")
-                            overlayShieldManager.show(currentWardTitle, remainingSnoozes)
+                            overlayShieldManager.show(currentWardTitle, remainingSnoozes, currentWardType)
                             FocusPoCChannelHandler.notifyEvent("SHIELD_SHOWN", mapOf(
                                 "triggeredBy" to currentPkg,
                                 "remainingSnoozes" to remainingSnoozes

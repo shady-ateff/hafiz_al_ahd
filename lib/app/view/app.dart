@@ -71,12 +71,20 @@ class _AppState extends State<App>
     }
 
     if (Platform.isAndroid) {
+      if (!_splashShown) {
+        FocusDeepLinkManager.markSplashActive();
+      }
       WidgetsBinding.instance.addObserver(this);
       _focusEventSubscription = FocusPoCChannel.eventStream.listen((event) {
         if (event['type'] == 'onNavigateToWard') {
           final ward = event['wardTitle'] as String?;
+          final wardType = FocusDeepLinkManager.parseWardType(
+            event['wardType'] as String?,
+          );
           if (ward != null && ward.isNotEmpty) {
-            FocusDeepLinkManager.navigateToWard(ward);
+            unawaited(
+              FocusDeepLinkManager.navigateToWard(ward, wardType: wardType),
+            );
           }
         } else if (event['type'] == 'onScheduleFired') {
           final scheduleId = event['scheduleId'] as String?;
@@ -142,9 +150,13 @@ class _AppState extends State<App>
 
   void _checkPendingWardDeepLink() async {
     try {
-      final pendingWard = await FocusPoCChannel.getPendingWardIntent();
-      if (pendingWard != null && pendingWard.isNotEmpty) {
-        FocusDeepLinkManager.navigateToWard(pendingWard);
+      final pending = await FocusPoCChannel.getPendingWardTarget();
+      if (pending != null && pending.wardTitle.isNotEmpty) {
+        final wardType = FocusDeepLinkManager.parseWardType(pending.wardType);
+        await FocusDeepLinkManager.navigateToWard(
+          pending.wardTitle,
+          wardType: wardType,
+        );
       }
     } catch (_) {}
   }

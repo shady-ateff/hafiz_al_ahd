@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -50,6 +51,9 @@ class QuranAtlasPrewarmer implements BaseQuranAtlasPrewarmer {
   bool _isRunning = false;
   bool _isScheduled = false;
   bool _isDisposed = false;
+  Timer? _deferTimer;
+  int _deferAttemptCount = 0;
+  static const int _maxDeferAttempts = 10;
 
   final Set<int> _prewarmedPages = <int>{};
   int? _lastPrewarmedPage;
@@ -104,13 +108,51 @@ class QuranAtlasPrewarmer implements BaseQuranAtlasPrewarmer {
     _pendingEligibilityCheck = isEligible;
 
     if (!_isScheduled && !_isRunning) {
-      _isScheduled = true;
-      final scheduler = _taskScheduler ??
-          ((task, priority) =>
-              SchedulerBinding.instance.scheduleTask(task, priority));
-
-      scheduler(() => _executeTask(), Priority.idle);
+      _enqueueIdleTask();
     }
+  }
+
+  void _enqueueIdleTask() {
+    _isScheduled = true;
+    final customScheduler = _taskScheduler;
+    if (customScheduler != null) {
+      customScheduler(() => _executeTask(), Priority.idle);
+      return;
+    }
+
+    if (SchedulerBinding.instance.transientCallbackCount == 0) {
+      SchedulerBinding.instance.scheduleTask(() => _executeTask(), Priority.idle);
+      return;
+    }
+
+    // While animations (such as route push transitions) keep transient callbacks
+    // active, scheduling Priority.idle causes SchedulerBinding to loop idle
+    // callbacks immediately (spinning FakeAsync timers in tests). Wait cleanly
+    // until active animations settle before scheduling the Priority.idle task.
+    _deferAttemptCount = 0;
+    _scheduleDeferredIdleCheck();
+  }
+
+  void _scheduleDeferredIdleCheck() {
+    _deferTimer?.cancel();
+    _deferTimer = null;
+    if (_isDisposed || !_isScheduled || _isRunning) return;
+
+    if (SchedulerBinding.instance.transientCallbackCount == 0) {
+      SchedulerBinding.instance.scheduleTask(() => _executeTask(), Priority.idle);
+      return;
+    }
+
+    if (_deferAttemptCount >= _maxDeferAttempts) {
+      _isScheduled = false;
+      return;
+    }
+
+    _deferAttemptCount++;
+    _deferTimer = Timer(
+      const Duration(milliseconds: 100),
+      _scheduleDeferredIdleCheck,
+    );
   }
 
   Future<void> _executeTask() async {
@@ -144,11 +186,7 @@ class QuranAtlasPrewarmer implements BaseQuranAtlasPrewarmer {
           _activeToken != executionToken &&
           _pendingTargetPage != null &&
           _pendingTargetPage != target) {
-        _isScheduled = true;
-        final scheduler = _taskScheduler ??
-            ((task, priority) =>
-                SchedulerBinding.instance.scheduleTask(task, priority));
-        scheduler(() => _executeTask(), Priority.idle);
+        _enqueueIdleTask();
       }
     }
   }
@@ -337,6 +375,12 @@ class QuranAtlasPrewarmer implements BaseQuranAtlasPrewarmer {
     _pendingTargetPage = null;
     _pendingCubit = null;
     _pendingEligibilityCheck = null;
+    if (_deferTimer != null) {
+      _deferTimer?.cancel();
+      _deferTimer = null;
+      _isScheduled = false;
+    }
+    _deferAttemptCount = 0;
   }
 
   @override
@@ -346,6 +390,10 @@ class QuranAtlasPrewarmer implements BaseQuranAtlasPrewarmer {
     _pendingTargetPage = null;
     _pendingCubit = null;
     _pendingEligibilityCheck = null;
+    _deferTimer?.cancel();
+    _deferTimer = null;
+    _deferAttemptCount = 0;
+    _isScheduled = false;
     _prewarmedPages.clear();
   }
 }

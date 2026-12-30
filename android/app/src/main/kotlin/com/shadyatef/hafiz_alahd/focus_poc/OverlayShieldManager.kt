@@ -40,7 +40,7 @@ class OverlayShieldManager(private val context: Context) {
     /**
      * Shows the Focus Shield overlay. Must be called or dispatched to Main Thread.
      */
-    fun show(wardTitle: String, remainingSnoozeCount: Int = 2) {
+    fun show(wardTitle: String, remainingSnoozeCount: Int = 2, wardType: String? = null) {
         if (!hasOverlayPermission()) {
             Log.w(TAG, "Cannot show overlay: Permission not granted")
             return
@@ -76,7 +76,7 @@ class OverlayShieldManager(private val context: Context) {
                     gravity = Gravity.CENTER
                 }
 
-                shieldView = createShieldLayout(wardTitle, remainingSnoozeCount)
+                shieldView = createShieldLayout(wardTitle, remainingSnoozeCount, wardType)
                 windowManager?.addView(shieldView, params)
                 isShieldAttached = true
                 Log.i(TAG, "Focus Shield successfully shown for ward: $wardTitle (Remaining snoozes: $remainingSnoozeCount)")
@@ -109,7 +109,11 @@ class OverlayShieldManager(private val context: Context) {
 
     fun isShowing(): Boolean = isShieldAttached
 
-    private fun createShieldLayout(wardTitle: String, remainingSnoozeCount: Int): View {
+    private fun createShieldLayout(
+        wardTitle: String,
+        remainingSnoozeCount: Int,
+        wardType: String? = null,
+    ): View {
         val rootLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -216,7 +220,7 @@ class OverlayShieldManager(private val context: Context) {
             }
             setPadding(32, 20, 32, 20)
             setOnClickListener {
-                launchHafizApp(wardTitle)
+                launchHafizApp(wardTitle, wardType)
             }
         }
         card.addView(returnButton, btnParams)
@@ -265,14 +269,21 @@ class OverlayShieldManager(private val context: Context) {
         return rootLayout
     }
 
-    private fun launchHafizApp(wardTitle: String) {
+    private fun launchHafizApp(wardTitle: String, wardType: String? = null) {
         try {
             hide()
-            FocusPoCChannelHandler.pendingWardIntent = wardTitle
-            FocusPoCChannelHandler.notifyEvent("onNavigateToWard", mapOf("wardTitle" to wardTitle))
+            FocusPoCChannelHandler.setPendingWardTarget(wardTitle, wardType)
+            val eventData = mutableMapOf<String, Any>("wardTitle" to wardTitle)
+            if (!wardType.isNullOrBlank()) {
+                eventData["wardType"] = wardType
+            }
+            FocusPoCChannelHandler.notifyEvent("onNavigateToWard", eventData)
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra("focus_ward_target", wardTitle)
+                if (!wardType.isNullOrBlank()) {
+                    putExtra(FocusPoCService.EXTRA_WARD_TYPE, wardType)
+                }
             }
             if (intent != null) {
                 context.startActivity(intent)
