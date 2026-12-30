@@ -13,18 +13,142 @@ import androidx.core.app.NotificationCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
 
 class PrayerUpdateReceiver : BroadcastReceiver() {
+    companion object {
+        private const val TAG = "PrayerUpdateReceiver"
+        private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+        private const val KEY_FLUTTER_STICKY_ENABLED = "flutter.sticky_notification_enabled"
+        private const val KEY_WIDGET_STICKY_ENABLED = "sticky_notification_enabled"
+        private const val STICKY_CHANNEL_ID = "sticky_countdown_channel_v1"
+        private const val STICKY_ID = 8888
+
+        fun isStickyNotificationEnabled(context: Context): Boolean {
+            val flutterPrefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+            if (flutterPrefs.contains(KEY_FLUTTER_STICKY_ENABLED)) {
+                return flutterPrefs.getBoolean(KEY_FLUTTER_STICKY_ENABLED, true)
+            }
+            val widgetData = HomeWidgetPlugin.getData(context)
+            if (widgetData.contains(KEY_WIDGET_STICKY_ENABLED)) {
+                return widgetData.getBoolean(KEY_WIDGET_STICKY_ENABLED, true)
+            }
+            return true
+        }
+
+        fun cancelStickyCountdownNotification(context: Context, notificationId: Int = STICKY_ID) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(notificationId)
+            if (notificationId != 999) {
+                manager.cancel(999)
+            }
+        }
+
+        fun postStickyNotificationIfValid(
+            context: Context,
+            notificationId: Int,
+            notificationTitle: String,
+            notificationBody: String,
+            nextPrayerMillis: Long,
+        ): Boolean {
+            if (!isStickyNotificationEnabled(context)) {
+                cancelStickyCountdownNotification(context, notificationId)
+                return false
+            }
+
+            val nowMillis = System.currentTimeMillis()
+            if (nextPrayerMillis <= 0L || nextPrayerMillis <= nowMillis) {
+                android.util.Log.i(
+                    TAG,
+                    "Ignoring stale prayer update for #$notificationId (nextPrayerMillis=$nextPrayerMillis <= now=$nowMillis)",
+                )
+                return false
+            }
+
+            val tapIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pendingTapIntent = PendingIntent.getActivity(
+                context,
+                0,
+                tapIntent,
+                pendingIntentFlags,
+            )
+
+            val safeIcon = context.resources
+                .getIdentifier("ic_stat_icon", "drawable", context.packageName)
+                .takeIf { it != 0 } ?: R.mipmap.ic_launcher
+            val largeIconBitmap =
+                android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+
+            val notificationManager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    STICKY_CHANNEL_ID,
+                    "العد التنازلي للصلاة",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "يعرض الوقت المتبقي للصلاة القادمة"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
+
+            val builder = NotificationCompat.Builder(context, STICKY_CHANNEL_ID)
+                .setContentTitle(notificationTitle)
+                .setContentText(notificationBody)
+                .setSmallIcon(safeIcon)
+                .setLargeIcon(largeIconBitmap)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(true)
+                .setWhen(nextPrayerMillis)
+                .setUsesChronometer(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(pendingTapIntent)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setChronometerCountDown(true)
+            }
+
+            notificationManager.notify(notificationId, builder.build())
+            if (notificationId != 999) {
+                notificationManager.cancel(999)
+            }
+            return true
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val nextPrayerName = intent.getStringExtra("next_prayer_name") ?: return
         val nextPrayerTime = intent.getStringExtra("next_prayer_time") ?: return
         val nextPrayerMillis = intent.getLongExtra("next_prayer_millis", 0L)
-        
+
+        // Drop stale triggers in the past before overwriting widget/notification state
+        if (nextPrayerMillis <= System.currentTimeMillis()) {
+            android.util.Log.i(
+                TAG,
+                "Dropped stale PrayerUpdateReceiver broadcast for '$nextPrayerName' (nextPrayerMillis=$nextPrayerMillis)",
+            )
+            return
+        }
+
         val fajr = intent.getStringExtra("fajr_time") ?: "--:--"
         val dhuhr = intent.getStringExtra("dhuhr_time") ?: "--:--"
         val asr = intent.getStringExtra("asr_time") ?: "--:--"
         val maghrib = intent.getStringExtra("maghrib_time") ?: "--:--"
         val isha = intent.getStringExtra("isha_time") ?: "--:--"
 
-        val notificationId = intent.getIntExtra("notification_id", 8888)
+        val notificationId = intent.getIntExtra("notification_id", STICKY_ID)
         val notificationTitle = intent.getStringExtra("notification_title") ?: nextPrayerName
         val notificationBody = intent.getStringExtra("notification_body") ?: "الصلاة القادمة"
 
@@ -45,73 +169,19 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val componentName = ComponentName(context, PrayerWidgetProvider::class.java)
         val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-        
+
         val updateIntent = Intent(context, PrayerWidgetProvider::class.java)
         updateIntent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
         updateIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
         context.sendBroadcast(updateIntent)
 
         // 3. Immediately refresh the Sticky Notification without launching Flutter Engine
-        if (nextPrayerMillis > 0) {
-            
-            // 👈 هنا تعريف pendingTapIntent اللي كان ناقص عندك
-            val tapIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val pendingTapIntent = PendingIntent.getActivity(
-                context, 0, tapIntent, pendingIntentFlags
-            )
-
-            // ضبط الأيقونة بأمان وصناعة الـ Bitmap للأيقونة الكبيرة
-            val safeIcon = context.resources.getIdentifier("ic_stat_icon", "drawable", context.packageName).takeIf { it != 0 } ?: R.mipmap.ic_launcher
-            val largeIconBitmap = android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
-
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    "sticky_countdown_channel_v1",
-                    "العد التنازلي للصلاة",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "يعرض الوقت المتبقي للصلاة القادمة"
-                    setSound(null, null)
-                    enableVibration(false)
-                    setShowBadge(false)
-                }
-                notificationManager.createNotificationChannel(channel)
-            }
-
-            // بناء الإشعار
-            val builder = NotificationCompat.Builder(context, "sticky_countdown_channel_v1")
-                .setContentTitle(notificationTitle)
-                .setContentText(notificationBody)
-                .setSmallIcon(safeIcon)
-                .setLargeIcon(largeIconBitmap)
-                .setOngoing(true)
-                .setAutoCancel(false)
-                .setOnlyAlertOnce(true)
-                .setSilent(true)
-                .setShowWhen(true)
-                .setWhen(nextPrayerMillis)
-                .setUsesChronometer(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setContentIntent(pendingTapIntent) // 👈 دلوقتي هيقرأها من غير مشاكل
-                
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                builder.setChronometerCountDown(true)
-            }
-
-            notificationManager.notify(notificationId, builder.build())
-            if (notificationId != 999) {
-                notificationManager.cancel(999)
-            }
-        }
+        postStickyNotificationIfValid(
+            context = context,
+            notificationId = notificationId,
+            notificationTitle = notificationTitle,
+            notificationBody = notificationBody,
+            nextPrayerMillis = nextPrayerMillis,
+        )
     }
 }

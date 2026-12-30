@@ -238,7 +238,7 @@ class MainActivity : AudioServiceActivity() {
     private fun scheduleNativeAlarm(triggerTimeMillis: Long, args: Map<String, Any>) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, PrayerUpdateReceiver::class.java).apply {
-            val notifId = args["notification_id"] as? Int ?: 888
+            val notifId = args["notification_id"] as? Int ?: 8888
             putExtra("notification_id", notifId)
             putExtra("notification_title", args["notification_title"] as? String)
             putExtra("notification_body", args["notification_body"] as? String)

@@ -159,6 +159,8 @@ class ScheduleWeeklyPrayersUseCase {
         );
 
         final storedRaw = pref.getString('scheduled_until_date');
+        final bool wasRescheduleForced =
+            pref.getBool('adhan_needs_reschedule') ?? false;
         DateTime? storedHorizon;
         if (storedRaw != null) {
           try {
@@ -170,14 +172,21 @@ class ScheduleWeeklyPrayersUseCase {
             storedHorizon = null;
           }
         }
+        final bool isAnomalousHorizon =
+            storedHorizon != null &&
+            storedHorizon.difference(DateTime.now()).inDays > 5;
 
-        // Monotonic Horizon Update Rules:
-        if (storedHorizon == null || establishedHorizon.isAfter(storedHorizon)) {
+        // Monotonic Horizon Update Rules (except when resetting anomalous >5d or forced time-change):
+        if (storedHorizon == null ||
+            establishedHorizon.isAfter(storedHorizon) ||
+            isAnomalousHorizon ||
+            wasRescheduleForced) {
           await pref.setString('scheduled_until_date', establishedHorizon.toIso8601String());
           log("✅ Horizon advanced to $establishedHorizon");
         } else {
           log("ℹ️ Preserving previously valid stored horizon ($storedHorizon) >= established horizon ($establishedHorizon)");
         }
+        await pref.remove('adhan_needs_reschedule');
       } else {
         log("⚠️ Day 0 incomplete: Stored horizon preserved, zero advance.");
       }

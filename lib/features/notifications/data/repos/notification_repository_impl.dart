@@ -446,6 +446,21 @@ class NotificationRepositoryImpl implements BaseNotificationRepository {
       return;
     }
 
+    final p = await _prefs;
+    final isStickyEnabled = p.getBool('sticky_notification_enabled') ?? true;
+    if (!isStickyEnabled) {
+      try {
+        await flutterLocalNotificationsPlugin.cancel(
+          id: stickyCountdownNotificationId,
+        );
+      } catch (e) {
+        log(
+          '⚠️ [showStickyNotification] Failed to cancel disabled notification #$stickyCountdownNotificationId: $e',
+        );
+      }
+      return;
+    }
+
     try {
       await flutterLocalNotificationsPlugin.cancel(
         id: CalendarAlarmIdContract.reservedHomeWidgetId,
