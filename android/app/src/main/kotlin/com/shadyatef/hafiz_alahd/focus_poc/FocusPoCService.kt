@@ -296,37 +296,7 @@ class FocusPoCService : Service() {
                     }
 
                     val currentPkg = usageStatsPoller.getForegroundPackage()
-                    val isExempt = usageStatsPoller.isPackageExempted(currentPkg)
-
-                    Log.d(TAG, "Polled foreground app: $currentPkg (Exempt: $isExempt)")
-
-                    FocusPoCChannelHandler.notifyEvent("APP_POLLED", mapOf(
-                        "packageName" to (currentPkg ?: "UNKNOWN"),
-                        "isExempted" to isExempt,
-                        "timestamp" to System.currentTimeMillis()
-                    ))
-
-                    if (currentPkg != null && !isExempt) {
-                        // User switched to restricted external app -> Show Shield
-                        if (!overlayShieldManager.isShowing()) {
-                            val remainingSnoozes = MAX_SNOOZE_COUNT - snoozeCount
-                            Log.w(TAG, "Restricted app active ($currentPkg) -> Showing shield (Remaining snoozes: $remainingSnoozes)")
-                            overlayShieldManager.show(currentWardTitle, remainingSnoozes, currentWardType)
-                            FocusPoCChannelHandler.notifyEvent("SHIELD_SHOWN", mapOf(
-                                "triggeredBy" to currentPkg,
-                                "remainingSnoozes" to remainingSnoozes
-                            ))
-                        }
-                    } else if (currentPkg != null && isExempt) {
-                        // User returned to Hafiz or dialer -> Hide Shield
-                        if (overlayShieldManager.isShowing()) {
-                            Log.i(TAG, "Safe app active ($currentPkg) -> Hiding shield")
-                            overlayShieldManager.hide()
-                            FocusPoCChannelHandler.notifyEvent("SHIELD_HIDDEN", mapOf(
-                                "currentApp" to currentPkg
-                            ))
-                        }
-                    }
+                    evaluateForegroundPackage(currentPkg)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error in monitoring loop iteration: ${e.message}", e)
                 }
@@ -334,6 +304,61 @@ class FocusPoCService : Service() {
                 delay(3000) // 3 seconds polling
             }
         }
+    }
+
+    internal fun resolveDefaultHomePackage(): String? {
+        return ExemptionRegistry.getDefaultLauncherPackage(this)
+    }
+
+    internal fun isPackageExempt(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) {
+            return usageStatsPoller.isPackageExempted(packageName)
+        }
+        if (packageName == this.packageName || packageName == "com.android.systemui") {
+            return true
+        }
+        val defaultHome = resolveDefaultHomePackage()
+        if (defaultHome != null && packageName == defaultHome) {
+            return true
+        }
+        return usageStatsPoller.isPackageExempted(packageName)
+    }
+
+    internal fun isShieldShowing(): Boolean = overlayShieldManager.isShowing()
+
+    internal fun evaluateForegroundPackage(currentPkg: String?): Boolean {
+        val isExempt = isPackageExempt(currentPkg)
+
+        Log.d(TAG, "Polled foreground app: $currentPkg (Exempt: $isExempt)")
+
+        FocusPoCChannelHandler.notifyEvent("APP_POLLED", mapOf(
+            "packageName" to (currentPkg ?: "UNKNOWN"),
+            "isExempted" to isExempt,
+            "timestamp" to System.currentTimeMillis()
+        ))
+
+        if (currentPkg != null && !isExempt) {
+            // User switched to restricted external app -> Show Shield
+            if (!overlayShieldManager.isShowing()) {
+                val remainingSnoozes = MAX_SNOOZE_COUNT - snoozeCount
+                Log.w(TAG, "Restricted app active ($currentPkg) -> Showing shield (Remaining snoozes: $remainingSnoozes)")
+                overlayShieldManager.show(currentWardTitle, remainingSnoozes, currentWardType)
+                FocusPoCChannelHandler.notifyEvent("SHIELD_SHOWN", mapOf(
+                    "triggeredBy" to currentPkg,
+                    "remainingSnoozes" to remainingSnoozes
+                ))
+            }
+        } else if (currentPkg != null && isExempt) {
+            // User returned to Hafiz, Home launcher, SystemUI, or exempt app -> Hide Shield
+            if (overlayShieldManager.isShowing()) {
+                Log.i(TAG, "Safe app active ($currentPkg) -> Hiding shield")
+                overlayShieldManager.hide()
+                FocusPoCChannelHandler.notifyEvent("SHIELD_HIDDEN", mapOf(
+                    "currentApp" to currentPkg
+                ))
+            }
+        }
+        return isExempt
     }
 
     private fun handleSnooze(minutes: Int) {
