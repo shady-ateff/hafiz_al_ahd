@@ -21,6 +21,7 @@ class PrayerTimesRepoImpl implements PrayerTimesRepo {
     String? madhab,
     double? customFajrAngle,
     double? customIshaAngle,
+    String? timezoneId,
   }) async {
     try {
       final coordinates = Coordinates(latitude, longitude);
@@ -32,6 +33,7 @@ class PrayerTimesRepoImpl implements PrayerTimesRepo {
         countryCode: country,
         customFajrAngle: customFajrAngle,
         customIshaAngle: customIshaAngle,
+        timezoneId: timezoneId,
       );
       return Right(prayerTimesModel);
     } catch (e) {

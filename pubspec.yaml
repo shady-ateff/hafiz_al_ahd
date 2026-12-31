@@ -51,7 +51,6 @@ dependencies:
   package_info_plus: ^9.0.0 # عشان نجيب اسم التطبيق ونسجله في الويندوز
   window_manager: ^0.4.3 # عشان نتحكم في مقاس الشاشة ونخفيها
   tray_manager: ^0.2.2 # عشان نحط الأيقونة جنب الساعة تحت
-  country_state_city_picker: ^1.2.8
   permission_handler: ^12.0.1
   auto_start_flutter: ^1.0.0
   google_nav_bar: ^5.0.7
@@ -101,6 +100,7 @@ flutter:
     - assets/icons/
     - assets/svgs/
     - assets/
+    - assets/data/arab_cities.json
     - assets/sounds/
     - assets/quran/mushaf/
     - assets/quran/tafseer/

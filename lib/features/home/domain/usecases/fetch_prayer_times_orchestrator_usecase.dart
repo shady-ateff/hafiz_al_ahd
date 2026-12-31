@@ -24,6 +24,9 @@ class FetchPrayerTimesOrchestrator {
     required String city,
     String? country,
     DateTime? date,
+    DateTime? lastSync,
+    String? timezone,
+    bool isManual = false,
   }) async {
     // 1. تحديد طريقة الحساب بناءً على الدولة
     String method = '3'; // Default
@@ -32,13 +35,16 @@ class FetchPrayerTimesOrchestrator {
     }
     log("[Orchestrator] Determined calculation method: $method for country: $country");
 
-    // 2. حفظ الموقع في الكاش
+    // 2. حفظ الموقع في الكاش مع طابع المزامنة والمنطقة الزمنية
     await saveLocationUseCase(
       LocationEntity(
         latitude: lat,
         longitude: lng,
         city: city,
         country: country,
+        lastSync: lastSync,
+        timezone: timezone,
+        isManual: isManual,
       ),
     );
     log("[Orchestrator] Location saved: $city, $country (lat: $lat, lng: $lng)");
@@ -51,6 +57,7 @@ class FetchPrayerTimesOrchestrator {
       city: city,
       country: country,
       method: method,
+      timezoneId: timezone,
     );
   }
 }

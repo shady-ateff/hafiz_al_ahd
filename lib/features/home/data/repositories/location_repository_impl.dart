@@ -21,6 +21,9 @@ class LocationRepositoryImpl implements BaseLocationRepository {
         longitude: location.longitude,
         city: location.city,
         country: location.country,
+        lastSync: location.lastSync,
+        timezone: location.timezone,
+        isManual: location.isManual,
       );
 
       await localDataSource.cacheLocation(locationModel);

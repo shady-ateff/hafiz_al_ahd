@@ -13,5 +13,6 @@ abstract class PrayerTimesRepo {
     String? madhab,
     double? customFajrAngle,
     double? customIshaAngle,
+    String? timezoneId,
   });
 }

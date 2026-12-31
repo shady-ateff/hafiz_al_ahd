@@ -3,9 +3,37 @@ import 'dart:developer';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hafiz_al_ahd/core/utils/calculation_method_helper.dart';
+import 'package:hafiz_al_ahd/features/home/domain/entities/gps_issue_reason.dart';
 import 'package:hafiz_al_ahd/features/home/domain/entities/location_entity.dart';
 
 class LocationService {
+  /// يفحص حالة خدمة الموقع والصلاحيات بصمت ودون إظهار أي نوافذ نظام أو إزعاج للمستخدم.
+  static Future<GpsIssueReason?> checkGpsAvailability() async {
+    final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      return GpsIssueReason.serviceDisabled;
+    }
+
+    final LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.deniedForever) {
+      return GpsIssueReason.permissionDeniedForever;
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.unableToDetermine) {
+      return GpsIssueReason.permissionDenied;
+    }
+
+    return null;
+  }
+
+  /// يجلب الإحداثيات الحالية مباشرة عندما تكون الخدمة والصلاحيات جاهزة بالفعل.
+  static Future<Position> getCurrentPositionOnly() async {
+    return await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        timeLimit: Duration(seconds: 10),
+      ),
+    );
+  }
   static Future<Position> determinePosition() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -69,11 +97,17 @@ class LocationService {
           position.longitude,
         );
 
+        final String? resolvedTimezone =
+            CalculationMethodHelper.getTimezoneForCountry(resolvedCountry);
+
         return LocationEntity(
           latitude: position.latitude,
           longitude: position.longitude,
           city: cityName,
           country: resolvedCountry,
+          lastSync: DateTime.now(),
+          timezone: resolvedTimezone,
+          isManual: false,
         );
       }
 
@@ -87,6 +121,9 @@ class LocationService {
         longitude: position.longitude,
         city: "غير معروف",
         country: resolvedCountry,
+        lastSync: DateTime.now(),
+        timezone: CalculationMethodHelper.getTimezoneForCountry(resolvedCountry),
+        isManual: false,
       );
     } catch (e) {
       // لو مفيش نت أو Geocoding في الإيميوليتور فشل: نستنتج الدولة من الإحداثيات مباشرة
@@ -100,6 +137,9 @@ class LocationService {
         longitude: position.longitude,
         city: "غير معروف",
         country: resolvedCountry,
+        lastSync: DateTime.now(),
+        timezone: CalculationMethodHelper.getTimezoneForCountry(resolvedCountry),
+        isManual: false,
       );
     }
   }
