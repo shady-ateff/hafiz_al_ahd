@@ -1121,62 +1121,9 @@ class _QuranScreenState extends State<QuranScreen>
 
   void _showPageJumpDialog() {
     _atlasPrewarmer.cancel();
-    final TextEditingController controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text(
-            'الانتقال إلى صفحة',
-            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-          ),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              hintText: 'رقم الصفحة (1 - 604)',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.secondaryGold, width: 2),
-              ),
-            ),
-            autofocus: true,
-            onSubmitted: (value) {
-              _jumpToPage(value);
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text(
-                'إلغاء',
-                style: TextStyle(color: Colors.grey, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                _jumpToPage(controller.text);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.secondaryGold,
-                foregroundColor: AppColors.primaryBlack,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text(
-                'انتقال',
-                style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (context) => _PageJumpDialog(onJumpToPage: _jumpToPage),
     );
   }
 
@@ -1678,11 +1625,14 @@ class _QuranScreenState extends State<QuranScreen>
                                         .getFirstAyahOnPage(currentPage);
                                     return BlocProvider.value(
                                       value: audioCubit,
-                                      child: QuranAudioDynamicIsland(
-                                        key: const ValueKey('quran_audio_dynamic_island'),
-                                        defaultSurahNumber: firstAyah?.surahNumber ?? pageSurah,
-                                        defaultStartAyahNumber: firstAyah?.ayahNumber,
-                                        isFullScreen: _isFullScreen,
+                                      child: TickerMode(
+                                        enabled: !_isFullScreen,
+                                        child: QuranAudioDynamicIsland(
+                                          key: const ValueKey('quran_audio_dynamic_island'),
+                                          defaultSurahNumber: firstAyah?.surahNumber ?? pageSurah,
+                                          defaultStartAyahNumber: firstAyah?.ayahNumber,
+                                          isFullScreen: _isFullScreen,
+                                        ),
                                       ),
                                     );
                                   },
@@ -1906,4 +1856,76 @@ class _QuranScreenState extends State<QuranScreen>
     ),
   );
 }
+}
+
+class _PageJumpDialog extends StatefulWidget {
+  final ValueChanged<String> onJumpToPage;
+
+  const _PageJumpDialog({required this.onJumpToPage});
+
+  @override
+  State<_PageJumpDialog> createState() => _PageJumpDialogState();
+}
+
+class _PageJumpDialogState extends State<_PageJumpDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'الانتقال إلى صفحة',
+        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+      ),
+      content: TextField(
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          hintText: 'رقم الصفحة (1 - 604)',
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.secondaryGold, width: 2),
+          ),
+        ),
+        autofocus: true,
+        onSubmitted: widget.onJumpToPage,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'إلغاء',
+            style: TextStyle(
+              color: Colors.grey,
+              fontFamily: 'Cairo',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => widget.onJumpToPage(_controller.text),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.secondaryGold,
+            foregroundColor: AppColors.primaryBlack,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: const Text(
+            'انتقال',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    );
+  }
 }

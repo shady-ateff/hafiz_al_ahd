@@ -1705,179 +1705,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// حوار إدخال زوايا الفجر والعشاء المخصصة
   void _showCustomAnglesDialog() {
-    final fajrController = TextEditingController(
-      text: _customFajrAngle.toString(),
-    );
-    final ishaController = TextEditingController(
-      text: _customIshaAngle.toString(),
-    );
-
     showDialog(
       context: context,
-      builder: (context) {
-        final isDark = context.watch<ThemeCubit>().state.isDark;
-        final textColor = isDark
-            ? AppColors.silverMarble
-            : const Color(0xFF1A1208);
-        final cardColor = isDark
-            ? AppColors.deepBackground
-            : const Color(0xFFFFF8EC);
-
-        return AlertDialog(
-          backgroundColor: cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          title: Center(
-            child: Text(
-              'زوايا الفجر والعشاء المخصصة',
-              style: GoogleFonts.cairo(
-                fontWeight: FontWeight.bold,
-                color: AppColors.secondaryGold,
-                fontSize: 18,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'زاوية الفجر (بالدرجات - الافتراضي 18.0°):',
-                  style: GoogleFonts.cairo(
-                    color: textColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: fajrController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: GoogleFonts.cairo(color: textColor),
-                  decoration: InputDecoration(
-                    suffixText: '°',
-                    suffixStyle: GoogleFonts.cairo(
-                      color: AppColors.secondaryGold,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: AppColors.secondaryGold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'زاوية العشاء (بالدرجات - الافتراضي 17.0°):',
-                  style: GoogleFonts.cairo(
-                    color: textColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: ishaController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: GoogleFonts.cairo(color: textColor),
-                  decoration: InputDecoration(
-                    suffixText: '°',
-                    suffixStyle: GoogleFonts.cairo(
-                      color: AppColors.secondaryGold,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: AppColors.secondaryGold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        color: Colors.amber,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'تنبيه: زوايا الفجر والعشاء تحدد لحظة دخول الوقت شرعاً وفلكياً بناءً على انخفاض الشمس. هذه الزوايا محددة بدقة من قِبل الهيئات الرسمية لكل دولة. إذا انتقلت لدولة أخرى، يُنصح باختيار الطريقة التلقائية أو المعيار الرسمي لتلك الدولة.',
-                          style: GoogleFonts.cairo(
-                            color: textColor.withOpacity(0.75),
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(
-                'إلغاء',
-                style: GoogleFonts.cairo(color: textColor.withOpacity(0.6)),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.secondaryGold,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () {
-                final fajr = double.tryParse(fajrController.text.trim());
-                final isha = double.tryParse(ishaController.text.trim());
-                if (fajr != null && isha != null && fajr > 0 && isha > 0) {
-                  setState(() {
-                    _customFajrAngle = fajr;
-                    _customIshaAngle = isha;
-                  });
-                  _saveSettings();
-                  Navigator.pop(context);
-                }
-              },
-              child: Text(
-                'حفظ وتطبيق',
-                style: GoogleFonts.cairo(
-                  color: AppColors.primaryBlack,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (context) => _CustomAnglesDialog(
+        initialFajrAngle: _customFajrAngle,
+        initialIshaAngle: _customIshaAngle,
+        onSave: (fajr, isha) {
+          setState(() {
+            _customFajrAngle = fajr;
+            _customIshaAngle = isha;
+          });
+          _saveSettings();
+        },
+      ),
     );
   }
 
@@ -2140,4 +1980,208 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
 
+}
+
+class _CustomAnglesDialog extends StatefulWidget {
+  final double initialFajrAngle;
+  final double initialIshaAngle;
+  final void Function(double fajr, double isha) onSave;
+
+  const _CustomAnglesDialog({
+    required this.initialFajrAngle,
+    required this.initialIshaAngle,
+    required this.onSave,
+  });
+
+  @override
+  State<_CustomAnglesDialog> createState() => _CustomAnglesDialogState();
+}
+
+class _CustomAnglesDialogState extends State<_CustomAnglesDialog> {
+  late final TextEditingController _fajrController;
+  late final TextEditingController _ishaController;
+
+  @override
+  void initState() {
+    super.initState();
+    _fajrController = TextEditingController(
+      text: widget.initialFajrAngle.toString(),
+    );
+    _ishaController = TextEditingController(
+      text: widget.initialIshaAngle.toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _fajrController.dispose();
+    _ishaController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.watch<ThemeCubit>().state.isDark;
+    final textColor = isDark
+        ? AppColors.silverMarble
+        : const Color(0xFF1A1208);
+    final cardColor = isDark
+        ? AppColors.deepBackground
+        : const Color(0xFFFFF8EC);
+
+    return AlertDialog(
+      backgroundColor: cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
+      title: Center(
+        child: Text(
+          'زوايا الفجر والعشاء المخصصة',
+          style: GoogleFonts.cairo(
+            fontWeight: FontWeight.bold,
+            color: AppColors.secondaryGold,
+            fontSize: 18,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'زاوية الفجر (بالدرجات - الافتراضي 18.0°):',
+              style: GoogleFonts.cairo(
+                color: textColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _fajrController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: GoogleFonts.cairo(color: textColor),
+              decoration: InputDecoration(
+                suffixText: '°',
+                suffixStyle: GoogleFonts.cairo(
+                  color: AppColors.secondaryGold,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: AppColors.secondaryGold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'زاوية العشاء (بالدرجات - الافتراضي 17.0°):',
+              style: GoogleFonts.cairo(
+                color: textColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _ishaController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: GoogleFonts.cairo(color: textColor),
+              decoration: InputDecoration(
+                suffixText: '°',
+                suffixStyle: GoogleFonts.cairo(
+                  color: AppColors.secondaryGold,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: AppColors.secondaryGold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.amber.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.amber,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تنبيه: زوايا الفجر والعشاء تحدد لحظة دخول الوقت شرعاً وفلكياً بناءً على انخفاض الشمس. هذه الزوايا محددة بدقة من قِبل الهيئات الرسمية لكل دولة. إذا انتقلت لدولة أخرى، يُنصح باختيار الطريقة التلقائية أو المعيار الرسمي لتلك الدولة.',
+                      style: GoogleFonts.cairo(
+                        color: textColor.withValues(alpha: 0.75),
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            'إلغاء',
+            style: GoogleFonts.cairo(
+              color: textColor.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.secondaryGold,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () {
+            final fajr = double.tryParse(_fajrController.text.trim());
+            final isha = double.tryParse(_ishaController.text.trim());
+            if (fajr != null && isha != null && fajr > 0 && isha > 0) {
+              widget.onSave(fajr, isha);
+              Navigator.pop(context);
+            }
+          },
+          child: Text(
+            'حفظ وتطبيق',
+            style: GoogleFonts.cairo(
+              color: AppColors.primaryBlack,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

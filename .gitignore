@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .env
+.env.deploy
 .env.*
 .env.deploy
 .DS_Store

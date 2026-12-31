@@ -43,7 +43,9 @@ class PrayerCard extends StatefulWidget {
 class _PrayerCardState extends State<PrayerCard>
     with SingleTickerProviderStateMixin {
   AnimationController? _animationController;
-  Animation<double>? _animation;
+  CurvedAnimation? _curvedAnimation;
+  Animation<double>? _glowOpacityAnimation;
+  Animation<double>? _glowScaleAnimation;
 
   @override
   void initState() {
@@ -52,16 +54,14 @@ class _PrayerCardState extends State<PrayerCard>
       vsync: this,
       duration: const Duration(seconds: 1),
     );
-    _animation =
-        Tween<double>(
-          begin: 1.0, // سُمك الفريم العادي
-          end: 5.0, // سُمك الفريم وهو منور
-        ).animate(
-          CurvedAnimation(
-            parent: _animationController!,
-            curve: Curves.easeInOut,
-          ),
-        );
+    _curvedAnimation = CurvedAnimation(
+      parent: _animationController!,
+      curve: Curves.easeInOut,
+    );
+    _glowOpacityAnimation =
+        Tween<double>(begin: 0.25, end: 1.0).animate(_curvedAnimation!);
+    _glowScaleAnimation =
+        Tween<double>(begin: 0.985, end: 1.015).animate(_curvedAnimation!);
 
     if (widget.isNextPrayer == true) {
       _animationController!.repeat(reverse: true);
@@ -84,8 +84,17 @@ class _PrayerCardState extends State<PrayerCard>
 
   @override
   void dispose() {
+    _curvedAnimation?.dispose();
     _animationController?.dispose();
     super.dispose();
+  }
+
+  bool _isWithinHalfHour(DateTime currentTime) {
+    if (widget.isNextPrayer != true || widget.isIqama || widget.time == null) {
+      return false;
+    }
+    final Duration remaining = widget.time!.difference(currentTime);
+    return remaining.inMinutes <= 30 && !remaining.isNegative;
   }
 
   @override
@@ -93,89 +102,127 @@ class _PrayerCardState extends State<PrayerCard>
     // 👈 1. قراءة حالة الثيم
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return BlocBuilder<TimeCubit, DateTime>(
-      key: ValueKey(widget.isActive),
-      buildWhen: (previous, current) => widget.isActive,
-      builder: (context, currentTime) {
-        Duration remaining =
-            widget.time?.difference(currentTime) ?? Duration.zero;
+    if (widget.isNextPrayer != true) {
+      return RepaintBoundary(
+        child: _buildCardBody(
+          context,
+          isDark: isDark,
+          isWithinHalfHour: false,
+        ),
+      );
+    }
 
-        // --- تحديد المراحل الثلاثة ---
-        bool isIqama = widget.isIqama;
-        bool isNextPrayer = widget.isNextPrayer == true;
-        // المرحلة 2: هل متبقي 30 دقيقة أو أقل (ولسه مأذنش)؟
-        bool isWithinHalfHour =
-            isNextPrayer &&
-            !isIqama &&
-            remaining.inMinutes <= 30 &&
-            !remaining.isNegative;
+    return RepaintBoundary(
+      child: BlocBuilder<TimeCubit, DateTime>(
+        key: ValueKey(widget.isActive),
+        buildWhen: (previous, current) =>
+            widget.isActive &&
+            _isWithinHalfHour(previous) != _isWithinHalfHour(current),
+        builder: (context, currentTime) {
+          return _buildCardBody(
+            context,
+            isDark: isDark,
+            isWithinHalfHour: _isWithinHalfHour(currentTime),
+          );
+        },
+      ),
+    );
+  }
 
-        // --- توزيع الألوان بناءً على المرحلة ---
-        Color cardColor;
-        Color borderColor;
-        Color textColor;
-        Color badgeColor;
+  Widget _buildCardBody(
+    BuildContext context, {
+    required bool isDark,
+    required bool isWithinHalfHour,
+  }) {
+    // --- تحديد المراحل الثلاثة ---
+    final bool isIqama = widget.isIqama;
+    final bool isNextPrayer = widget.isNextPrayer == true;
+    final bool showBreathingGlow = isNextPrayer && !isWithinHalfHour && !isIqama;
 
-        if (isIqama) {
-          // 🔴 Phase 3: Iqama
-          cardColor =
-              AppColors.iqamaWarning; // لون برتقالي محروق (بيليق في الوضعين)
-          borderColor = Colors.deepOrange.shade400;
-          textColor = Colors.white;
-          badgeColor = Colors.white24;
-        } else if (isWithinHalfHour) {
-          // 🟡 Phase 2: Within 30 min
-          cardColor = AppColors.lightGold; // لون ذهبي (بيليق في الوضعين)
-          borderColor = Colors.amber.shade200;
-          textColor = AppColors.primaryBlack;
-          badgeColor = Colors.black12;
-        } else if (isNextPrayer) {
-          // ⚫ Phase 1: Next prayer normal
-          cardColor = context.cardBg;
-          borderColor = Colors.amber;
-          textColor = context.primaryText; // 👈 بيقلب أسود أو أبيض أوتوماتيك
-          badgeColor = Colors.amber.withOpacity(0.15);
-        } else {
-          // ⚪ Normal inactive card
-          cardColor = context.cardBg; // 👈 بيقلب كريمي أو أسود أوتوماتيك
-          borderColor = context.borderSubtle;
-          textColor = context.secondaryText;
-          badgeColor = Colors.transparent;
-        }
+    // --- توزيع الألوان بناءً على المرحلة ---
+    final Color cardColor;
+    final Color borderColor;
+    final Color textColor;
+    final Color badgeColor;
 
-        return AnimatedBuilder(
-          animation: _animation!,
-          builder: (context, child) {
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 800),
-              margin: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minHeight: 70, minWidth: 100),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [cardColor, cardColor.withOpacity(0.9)],
-                ),
-                borderRadius: BorderRadius.circular(12),
-                border: (isNextPrayer && !isWithinHalfHour && !isIqama)
-                    ? Border.all(
-                        color: borderColor,
-                        width: _animation!.value / 1.5,
-                      )
-                    : Border.all(color: borderColor, width: _animation!.value),
-                boxShadow: (isNextPrayer && !isWithinHalfHour && !isIqama)
-                    ? [
-                        BoxShadow(
-                          color: Colors.amber.withOpacity(
-                            isDark ? 0.3 : 0.15,
-                          ), // 👈 خففنا الوهج شوية في النهاري عشان يبان شيك
-                          blurRadius: _animation!.value * 3,
-                          spreadRadius: 1,
+    if (isIqama) {
+      // 🔴 Phase 3: Iqama
+      cardColor =
+          AppColors.iqamaWarning; // لون برتقالي محروق (بيليق في الوضعين)
+      borderColor = Colors.deepOrange.shade400;
+      textColor = Colors.white;
+      badgeColor = Colors.white24;
+    } else if (isWithinHalfHour) {
+      // 🟡 Phase 2: Within 30 min
+      cardColor = AppColors.lightGold; // لون ذهبي (بيليق في الوضعين)
+      borderColor = Colors.amber.shade200;
+      textColor = AppColors.primaryBlack;
+      badgeColor = Colors.black12;
+    } else if (isNextPrayer) {
+      // ⚫ Phase 1: Next prayer normal
+      cardColor = context.cardBg;
+      borderColor = Colors.amber;
+      textColor = context.primaryText; // 👈 بيقلب أسود أو أبيض أوتوماتيك
+      badgeColor = Colors.amber.withValues(alpha: 0.15);
+    } else {
+      // ⚪ Normal inactive card
+      cardColor = context.cardBg; // 👈 بيقلب كريمي أو أسود أوتوماتيك
+      borderColor = context.borderSubtle;
+      textColor = context.secondaryText;
+      badgeColor = Colors.transparent;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (showBreathingGlow)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: FadeTransition(
+                  opacity: _glowOpacityAnimation!,
+                  child: ScaleTransition(
+                    scale: _glowScaleAnimation!,
+                    child: RepaintBoundary(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.amber.withValues(
+                                alpha: isDark ? 0.35 : 0.18,
+                              ),
+                              blurRadius: 14.0,
+                              spreadRadius: 2.0,
+                            ),
+                          ],
                         ),
-                      ]
-                    : [],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              child: Stack(
-                alignment: Alignment.topLeft,
-                children: [
+            ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 800),
+            constraints: const BoxConstraints(minHeight: 70, minWidth: 100),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [cardColor, cardColor.withValues(alpha: 0.9)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: isNextPrayer
+                  ? null
+                  : Border.all(
+                      color: borderColor,
+                      width: 1.5,
+                    ),
+            ),
+            child: Stack(
+              alignment: Alignment.topLeft,
+              children: [
                   Center(
                     child: Flex(
                       direction: widget.isWideLayout
@@ -379,11 +426,24 @@ class _PrayerCardState extends State<PrayerCard>
                     ),
                 ],
               ),
-            );
-          },
-        );
-      },
-    );
+            ),
+            if (isNextPrayer)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _BreathingFramePainter(
+                        animation: _curvedAnimation!,
+                        color: borderColor,
+                        borderRadius: 12.0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
   }
 
   PrayerId? _resolvePrayerId(String name) {
@@ -420,10 +480,11 @@ class NextPrayerTimer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<TimeCubit, DateTime>(
-      key: ValueKey(isActive),
-      buildWhen: (previous, current) => isActive,
-      builder: (context, currentTime) {
+    return RepaintBoundary(
+      child: BlocBuilder<TimeCubit, DateTime>(
+        key: ValueKey(isActive),
+        buildWhen: (previous, current) => isActive,
+        builder: (context, currentTime) {
         Duration remaining =
             targetTime?.difference(currentTime) ?? Duration.zero;
         if (remaining.isNegative) remaining = Duration.zero;
@@ -439,6 +500,48 @@ class NextPrayerTimer extends StatelessWidget {
           ),
         );
       },
+    ),
     );
+  }
+}
+
+class _BreathingFramePainter extends CustomPainter {
+  final Animation<double> animation;
+  final Color color;
+  final double borderRadius;
+
+  _BreathingFramePainter({
+    required this.animation,
+    required this.color,
+    required this.borderRadius,
+  }) : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double strokeWidth = 1.5 + (3.5 * animation.value);
+    final Rect insetRect = Offset.zero & size;
+    final Rect strokeRect = insetRect.deflate(strokeWidth / 2);
+    if (strokeRect.width <= 0 || strokeRect.height <= 0) return;
+
+    final double adjustedRadius =
+        (borderRadius - strokeWidth / 2).clamp(0.0, borderRadius);
+    final RRect rrect = RRect.fromRectAndRadius(
+      strokeRect,
+      Radius.circular(adjustedRadius),
+    );
+
+    final Paint paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BreathingFramePainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.animation != animation;
   }
 }

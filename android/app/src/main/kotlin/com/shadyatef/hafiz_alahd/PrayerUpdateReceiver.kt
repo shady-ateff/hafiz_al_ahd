@@ -8,9 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
+import java.lang.ref.WeakReference
 
 class PrayerUpdateReceiver : BroadcastReceiver() {
     companion object {
@@ -20,6 +22,12 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
         private const val KEY_WIDGET_STICKY_ENABLED = "sticky_notification_enabled"
         private const val STICKY_CHANNEL_ID = "sticky_countdown_channel_v1"
         private const val STICKY_ID = 8888
+
+        @Volatile
+        private var cachedSafeIconResId: Int = 0
+
+        @Volatile
+        private var cachedLargeIconRef: WeakReference<Bitmap>? = null
 
         fun isStickyNotificationEnabled(context: Context): Boolean {
             val flutterPrefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
@@ -77,16 +85,22 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
                 pendingIntentFlags,
             )
 
-            val safeIcon = context.resources
-                .getIdentifier("ic_stat_icon", "drawable", context.packageName)
-                .takeIf { it != 0 } ?: R.mipmap.ic_launcher
-            val largeIconBitmap =
-                android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+            val safeIcon = cachedSafeIconResId.takeIf { it != 0 } ?: (
+                context.resources
+                    .getIdentifier("ic_stat_icon", "drawable", context.packageName)
+                    .takeIf { it != 0 } ?: R.mipmap.ic_launcher
+                ).also { cachedSafeIconResId = it }
+            val largeIconBitmap = cachedLargeIconRef?.get()?.takeUnless { it.isRecycled }
+                ?: android.graphics.BitmapFactory
+                    .decodeResource(context.resources, R.mipmap.ic_launcher)
+                    ?.also { cachedLargeIconRef = WeakReference(it) }
 
             val notificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                notificationManager.getNotificationChannel(STICKY_CHANNEL_ID) == null
+            ) {
                 val channel = NotificationChannel(
                     STICKY_CHANNEL_ID,
                     "العد التنازلي للصلاة",
@@ -165,15 +179,17 @@ class PrayerUpdateReceiver : BroadcastReceiver() {
         editor.putString("isha_time", isha)
         editor.apply()
 
-        // 2. Broadcast immediately to standard AppWidgetProvider to refresh the Chronometer perfectly
+        // 2. Broadcast immediately to AppWidgetProvider only if home widgets are placed
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val componentName = ComponentName(context, PrayerWidgetProvider::class.java)
         val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-
-        val updateIntent = Intent(context, PrayerWidgetProvider::class.java)
-        updateIntent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        updateIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
-        context.sendBroadcast(updateIntent)
+        if (appWidgetIds.isNotEmpty()) {
+            val updateIntent = Intent(context, PrayerWidgetProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
+            }
+            context.sendBroadcast(updateIntent)
+        }
 
         // 3. Immediately refresh the Sticky Notification without launching Flutter Engine
         postStickyNotificationIfValid(

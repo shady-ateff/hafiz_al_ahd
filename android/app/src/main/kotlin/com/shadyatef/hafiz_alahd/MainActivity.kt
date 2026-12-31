@@ -90,6 +90,14 @@ class MainActivity : AudioServiceActivity() {
         }
 
         try {
+            val params = window.attributes
+            if (lastAppliedModeId != -1 &&
+                params.preferredDisplayModeId == lastAppliedModeId &&
+                params.preferredRefreshRate == lastAppliedRefreshRate
+            ) {
+                return
+            }
+
             val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 display
             } else {
@@ -105,13 +113,10 @@ class MainActivity : AudioServiceActivity() {
             val currentMode = display.mode
             val currentW = currentMode.physicalWidth
             val currentH = currentMode.physicalHeight
-            val currentRate = currentMode.refreshRate
             val modes = display.supportedModes
 
-            Log.i(TAG, "Current Display Mode: ID=${currentMode.modeId}, Resolution=${currentW}x${currentH}, RefreshRate=${currentRate}Hz")
-            Log.i(TAG, "Total Supported Modes: ${modes.size}")
-            for (m in modes) {
-                Log.i(TAG, "  -> Supported Mode: ID=${m.modeId}, Resolution=${m.physicalWidth}x${m.physicalHeight}, RefreshRate=${m.refreshRate}Hz")
+            if (lastAppliedModeId == -1) {
+                Log.i(TAG, "Display Mode: ID=${currentMode.modeId}, Resolution=${currentW}x${currentH}, RefreshRate=${currentMode.refreshRate}Hz, SupportedCount=${modes.size}")
             }
 
             // 1. Group modes matching current physical resolution (handling orientation dimension swaps)
@@ -124,28 +129,18 @@ class MainActivity : AudioServiceActivity() {
             val candidateModes = if (resolutionMatchedModes.isNotEmpty()) {
                 resolutionMatchedModes
             } else {
-                Log.w(TAG, "No modes strictly matched resolution ${currentW}x${currentH}. Falling back to all supported modes.")
                 modes.toList()
             }
 
             // 3. Select mode with maximum refresh rate (without biasing against currentRate)
-            val bestMode = candidateModes.maxByOrNull { it.refreshRate }
-
-            if (bestMode == null) {
-                Log.w(TAG, "Could not determine candidate display mode.")
-                return
-            }
-
-            Log.i(TAG, "Selected Optimal Mode: ID=${bestMode.modeId}, Resolution=${bestMode.physicalWidth}x${bestMode.physicalHeight}, RefreshRate=${bestMode.refreshRate}Hz")
+            val bestMode = candidateModes.maxByOrNull { it.refreshRate } ?: return
 
             // 4. Deduplicate requests if already applied
             val targetRate = bestMode.refreshRate
             if (lastAppliedModeId == bestMode.modeId && lastAppliedRefreshRate == targetRate) {
-                Log.d(TAG, "Mode ID ${bestMode.modeId} @ ${targetRate}Hz already applied; skipping duplicate request.")
                 return
             }
 
-            val params = window.attributes
             var changed = false
 
             // 5. Apply preferredDisplayModeId (API 23+)
@@ -160,13 +155,11 @@ class MainActivity : AudioServiceActivity() {
                 changed = true
             }
 
+            lastAppliedModeId = bestMode.modeId
+            lastAppliedRefreshRate = targetRate
             if (changed) {
                 window.attributes = params
-                lastAppliedModeId = bestMode.modeId
-                lastAppliedRefreshRate = targetRate
-                Log.i(TAG, "Successfully applied Window display preferences: preferredDisplayModeId=${bestMode.modeId}, preferredRefreshRate=${targetRate}Hz")
-            } else {
-                Log.i(TAG, "Window attributes already matched target mode ID ${bestMode.modeId} and rate ${targetRate}Hz.")
+                Log.i(TAG, "Applied display mode: ID=${bestMode.modeId}, RefreshRate=${targetRate}Hz")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error while applying display mode preferences: ${e.message}", e)

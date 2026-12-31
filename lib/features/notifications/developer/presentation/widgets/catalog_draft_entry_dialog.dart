@@ -87,46 +87,9 @@ class _CatalogDraftEntryDialogState extends State<CatalogDraftEntryDialog> {
   }
 
   Future<void> _importFromLocalFile() async {
-    final pathController = TextEditingController();
     final file = await showDialog<File>(
       context: context,
-      builder: (promptCtx) => AlertDialog(
-        title: Text('اختيار ملف صوتي محلي', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'أدخل مسار الملف الصوتي على الجهاز (.mp3, .m4a, .wav):',
-              style: GoogleFonts.cairo(fontSize: 13),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: pathController,
-              textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(
-                hintText: r'C:\audio\fajr.mp3 أو /storage/fajr.mp3',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(promptCtx).pop(),
-            child: Text('إلغاء', style: GoogleFonts.cairo()),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final text = pathController.text.trim();
-              if (text.isNotEmpty) {
-                Navigator.of(promptCtx).pop(File(text));
-              }
-            },
-            child: Text('فحص وحساب البصمة', style: GoogleFonts.cairo()),
-          ),
-        ],
-      ),
+      builder: (_) => const _LocalAudioFileDialog(),
     );
 
     if (file == null) return;
@@ -375,6 +338,67 @@ class _CatalogDraftEntryDialogState extends State<CatalogDraftEntryDialog> {
           ),
           onPressed: _submit,
           child: Text(isEditing ? 'حفظ التعديلات' : 'إضافة', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
+  }
+}
+
+class _LocalAudioFileDialog extends StatefulWidget {
+  const _LocalAudioFileDialog();
+
+  @override
+  State<_LocalAudioFileDialog> createState() => _LocalAudioFileDialogState();
+}
+
+class _LocalAudioFileDialogState extends State<_LocalAudioFileDialog> {
+  final TextEditingController _pathController = TextEditingController();
+
+  @override
+  void dispose() {
+    _pathController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'اختيار ملف صوتي محلي',
+        style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'أدخل مسار الملف الصوتي على الجهاز (.mp3, .m4a, .wav):',
+            style: GoogleFonts.cairo(fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _pathController,
+            textDirection: TextDirection.ltr,
+            decoration: const InputDecoration(
+              hintText: r'C:\audio\fajr.mp3 أو /storage/fajr.mp3',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('إلغاء', style: GoogleFonts.cairo()),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final text = _pathController.text.trim();
+            if (text.isNotEmpty) {
+              Navigator.of(context).pop(File(text));
+            }
+          },
+          child: Text('فحص وحساب البصمة', style: GoogleFonts.cairo()),
         ),
       ],
     );

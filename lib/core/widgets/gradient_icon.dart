@@ -15,15 +15,47 @@ class GradientIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: (Rect bounds) {
-        return (gradient ?? AppColors.goldenGradient).createShader(bounds);
-      },
-      child: Icon(
-        icon,
-        size: size,
-        color: Colors.white, // The gradient will replace this
+    final Gradient effectiveGradient = gradient ?? AppColors.goldenGradient;
+    final TextDirection textDirection =
+        Directionality.maybeOf(context) ?? TextDirection.ltr;
+    final double shaderSize = size > 0 ? size : 1.0;
+    final Paint foregroundPaint = Paint()
+      ..shader = effectiveGradient.createShader(
+        Rect.fromLTWH(0, 0, shaderSize, shaderSize),
+      );
+
+    Widget glyph = Text(
+      String.fromCharCode(icon.codePoint),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+      overflow: TextOverflow.visible,
+      style: TextStyle(
+        inherit: false,
+        fontSize: size,
+        fontFamily: icon.fontFamily,
+        package: icon.fontPackage,
+        fontFamilyFallback: icon.fontFamilyFallback,
+        height: 1.0,
+        leadingDistribution: TextLeadingDistribution.even,
+        foreground: foregroundPaint,
+      ),
+    );
+
+    if (icon.matchTextDirection && textDirection == TextDirection.rtl) {
+      glyph = Transform.flip(
+        flipX: true,
+        transformHitTests: false,
+        child: glyph,
+      );
+    }
+
+    return Semantics(
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(child: glyph),
+        ),
       ),
     );
   }

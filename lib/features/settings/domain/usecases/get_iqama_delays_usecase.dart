@@ -1,6 +1,19 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class GetIqamaDelaysUseCase {
+  static Future<Map<String, int>>? _sharedDelaysFuture;
+
+  /// Returns a shared Future for UI widgets so parent rebuilds or remounts
+  /// do not re-query [SharedPreferences] repeatedly.
+  static Future<Map<String, int>> getSharedFuture() {
+    return _sharedDelaysFuture ??= GetIqamaDelaysUseCase().execute();
+  }
+
+  /// Clears the cached UI delays future after settings updates.
+  static void invalidateSharedCache() {
+    _sharedDelaysFuture = null;
+  }
+
   Future<Map<String, int>> execute() async {
     final prefs = await SharedPreferences.getInstance();
     return {
