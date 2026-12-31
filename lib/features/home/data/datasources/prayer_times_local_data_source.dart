@@ -15,6 +15,7 @@ class PrayerTimesLocalDataSource {
     String? countryCode,
     double? customFajrAngle,
     double? customIshaAngle,
+    String? timezoneId,
   }) async {
     // التأكد من تهيئة المناطق الزمنية
     _ensureTimezonesInitialized();
@@ -67,21 +68,24 @@ class PrayerTimesLocalDataSource {
     // ⚠️ خصوصية التوقيت الصيفي للمغرب تطبق فقط إذا كان الموقع الجغرافي الفعلي بالمغرب
     final bool isMoroccoLocation = CalculationMethodHelper.isMorocco(effectiveCountry);
 
-    String? timezoneId = CalculationMethodHelper.getTimezoneForCountry(effectiveCountry);
-    if (timezoneId == null && isMoroccoLocation) {
-      timezoneId = 'Africa/Casablanca';
+    String? effectiveTimezoneId = (timezoneId != null && timezoneId.trim().isNotEmpty)
+        ? timezoneId.trim()
+        : CalculationMethodHelper.getTimezoneForCountry(effectiveCountry);
+    if (effectiveTimezoneId == null && isMoroccoLocation) {
+      effectiveTimezoneId = 'Africa/Casablanca';
     }
 
     tz.Location targetLocation = tz.local;
-    if (timezoneId != null) {
+    if (effectiveTimezoneId != null) {
       try {
-        targetLocation = tz.getLocation(timezoneId);
+        targetLocation = tz.getLocation(effectiveTimezoneId);
       } catch (_) {
         // Fallback for GCC/Arabian Peninsula if specific alias is missing
         try {
-          if (['Asia/Kuwait', 'Asia/Bahrain', 'Asia/Qatar', 'Asia/Aden'].contains(timezoneId)) {
+          if (['Asia/Kuwait', 'Asia/Bahrain', 'Asia/Qatar', 'Asia/Aden']
+              .contains(effectiveTimezoneId)) {
             targetLocation = tz.getLocation('Asia/Riyadh');
-          } else if (['Asia/Dubai', 'Asia/Muscat'].contains(timezoneId)) {
+          } else if (['Asia/Dubai', 'Asia/Muscat'].contains(effectiveTimezoneId)) {
             targetLocation = tz.getLocation('Asia/Dubai');
           } else {
             targetLocation = tz.local;

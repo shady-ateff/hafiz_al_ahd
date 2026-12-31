@@ -18,6 +18,7 @@ class GetPrayerTimesUseCase {
     String? city,
     String? country,
     String? method,
+    String? timezoneId,
   }) async {
     // 1. استخراج الدولة بناءً على الكود أو الإحداثيات الجغرافية الفعلية
     String? effectiveCountry = CalculationMethodHelper.resolveCountryCode(
@@ -25,9 +26,15 @@ class GetPrayerTimesUseCase {
       latitude,
       longitude,
     );
+    String? effectiveTimezone =
+        (timezoneId != null && timezoneId.trim().isNotEmpty)
+            ? timezoneId.trim()
+            : null;
 
-    // 2. إذا لم تُعرف الدولة، نفحص الكاش فقط إذا كانت الإحداثيات متوافقة معه
-    if (effectiveCountry == null || effectiveCountry.trim().isEmpty) {
+    // 2. إذا لم تُعرف الدولة أو المنطقة الزمنية، نفحص الكاش فقط إذا كانت الإحداثيات متوافقة معه
+    if (effectiveCountry == null ||
+        effectiveCountry.trim().isEmpty ||
+        effectiveTimezone == null) {
       final cachedJson = pref.getString('CACHED_LOCATION');
       if (cachedJson != null) {
         try {
@@ -39,7 +46,10 @@ class GetPrayerTimesUseCase {
             final lngDiff = (cachedLng - longitude).abs();
             // التحقق من أن الكاش لنفس المنطقة الجغرافية (أقل من 3 درجات)
             if (latDiff < 3.0 && lngDiff < 3.0) {
-              effectiveCountry = decoded['country'] as String?;
+              if (effectiveCountry == null || effectiveCountry.trim().isEmpty) {
+                effectiveCountry = decoded['country'] as String?;
+              }
+              effectiveTimezone ??= decoded['timezone'] as String?;
             }
           }
         } catch (_) {}
@@ -71,6 +81,7 @@ class GetPrayerTimesUseCase {
       madhab: prefMadhab,
       customFajrAngle: customFajrAngle,
       customIshaAngle: customIshaAngle,
+      timezoneId: effectiveTimezone,
     );
 
     // تطبيق فرق التوقيت الصيفي لو المستخدم فعّله يدوياً من الإعدادات

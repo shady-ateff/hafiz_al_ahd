@@ -7,6 +7,8 @@ import 'package:hafiz_al_ahd/core/widgets/app_loader.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
 import 'package:hafiz_al_ahd/features/home/domain/usecases/get_cached_location_usecase.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
+import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_states.dart';
+import 'package:hafiz_al_ahd/features/home/presentation/widgets/location_action_dialogs.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/manual_location_dialog.dart';
 import 'package:hafiz_al_ahd/features/settings/domain/usecases/get_iqama_delays_usecase.dart';
 import 'package:hafiz_al_ahd/features/settings/domain/usecases/save_iqama_delays_usecase.dart';
@@ -745,6 +747,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           // GPS Auto Detect Tile
                           InkWell(
                             onTap: () async {
+                              final cubit = context.read<PrayerTimesCubit>();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -755,9 +758,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   duration: const Duration(seconds: 2),
                                 ),
                               );
-                              await context
-                                  .read<PrayerTimesCubit>()
-                                  .fetchPrayerTimesByLocation();
+                              PrayerTimesGpsActionRequired? gpsIssue;
+                              final sub = cubit.stream.listen((s) {
+                                if (s is PrayerTimesGpsActionRequired) {
+                                  gpsIssue = s;
+                                }
+                              });
+                              try {
+                                await cubit.fetchPrayerTimesByLocation(
+                                  forceRefresh: true,
+                                  forceRescheduleAlarms: true,
+                                );
+                              } finally {
+                                await sub.cancel();
+                              }
+                              if (!context.mounted) return;
+                              if (gpsIssue != null) {
+                                bool openManual = false;
+                                await showGpsActionRequiredDialog(
+                                  context,
+                                  reason: gpsIssue!.reason,
+                                  hasCachedLocation:
+                                      gpsIssue!.hasCachedLocation,
+                                  forceRescheduleAlarms: true,
+                                  onChooseManual: () => openManual = true,
+                                );
+                                if (openManual && context.mounted) {
+                                  await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) => const ManualLocationDialog(
+                                      isFromSettings: true,
+                                    ),
+                                  );
+                                }
+                              }
                               if (mounted) _loadSettings();
                             },
                             child: Padding(

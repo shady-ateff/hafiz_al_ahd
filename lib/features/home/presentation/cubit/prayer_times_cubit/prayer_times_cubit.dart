@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
+import 'package:hafiz_al_ahd/core/utils/calculation_method_helper.dart';
+import 'package:hafiz_al_ahd/features/home/domain/entities/location_entity.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/repos/base_notification_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hafiz_al_ahd/core/services/location_service.dart';
@@ -54,10 +58,22 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
          PrayerTimesInitial(),
        ); // شيلنا الـ initialState من الـ constructor عشان ملهاش لازمة تتبعت من الـ locator
 
-  void _checkBackgroundScheduling(double lat, double lng, String city, [String? country]) async {
-    final locationChanged = await checkLocationChangeUseCase.execute();
-    if (locationChanged) emit(PrayerTimesLocationChanged());
+  bool _silentRefreshInFlight = false;
+  String? _pendingManualTimezone;
 
+  /// يمرر المنطقة الزمنية للمدينة المختارة يدوياً قبل استدعاء [fetchPrayerTimesManually].
+  void setManualTimezoneHint(String? timezone) {
+    _pendingManualTimezone = (timezone != null && timezone.trim().isNotEmpty)
+        ? timezone.trim()
+        : null;
+  }
+
+  void _checkBackgroundScheduling(
+    double lat,
+    double lng,
+    String city, [
+    String? country,
+  ]) async {
     log(
       "[prayer_cubit]Checking if we need to schedule background notifications...",
     );
@@ -70,14 +86,20 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     double lat,
     double lng,
     String city,
-    String? country,
-  ) async {
+    String? country, {
+    DateTime? lastSync,
+    String? timezone,
+    bool isManual = false,
+  }) async {
     log("[prayer_cubit - _handleFetchResult] Fetching prayer times...");
     final result = await fetchOrchestrator.execute(
       lat: lat,
       lng: lng,
       city: city,
       country: country,
+      lastSync: lastSync,
+      timezone: timezone,
+      isManual: isManual,
     );
 
     log("Fetch orchestrator completed. Processing result...");
@@ -87,7 +109,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
       log("Prayer times fetched successfully.");
       emit(PrayerTimesLoaded(prayerTimes, city: city));
       _updateStickyCountdown(prayerTimes);
-      // _checkBackgroundScheduling(lat, lng, city);
     });
   }
 
@@ -98,32 +119,108 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     final lastKnownOffset = prefs.getInt('last_known_timezone_offset_minutes');
 
     if (lastKnownOffset != null && lastKnownOffset != currentOffsetMinutes) {
-      log("🕒 [DST Guard] تغير فرق التوقيت للجهاز من $lastKnownOffset إلى $currentOffsetMinutes دقيقة! إعادة الجدولة وتحديث الواجهة...");
-      await prefs.setInt('last_known_timezone_offset_minutes', currentOffsetMinutes);
+      log(
+        "🕒 [DST Guard] تغير فرق التوقيت للجهاز من $lastKnownOffset إلى $currentOffsetMinutes دقيقة! إعادة الجدولة وتحديث الواجهة...",
+      );
+      await prefs.setInt(
+        'last_known_timezone_offset_minutes',
+        currentOffsetMinutes,
+      );
       await prefs.remove('scheduled_until_date');
       await forceReschedule();
       return true;
     } else if (lastKnownOffset == null) {
-      await prefs.setInt('last_known_timezone_offset_minutes', currentOffsetMinutes);
+      await prefs.setInt(
+        'last_known_timezone_offset_minutes',
+        currentOffsetMinutes,
+      );
     }
     return false;
   }
 
-  Future<void> fetchPrayerTimesByLocation({bool forceRescheduleAlarms = false}) async {
+  Future<void> fetchPrayerTimesByLocation({
+    bool forceRescheduleAlarms = false,
+    bool forceRefresh = false,
+  }) async {
+    LocationEntity? cachedLoc;
     try {
       emit(PrayerTimesLoading());
 
-      // 1. التحقق من أي تغير في التوقيت الصيفي/الشتوي للجهاز
+      // 1. قراءة الموقع المحفوظ أولاً (Cache-First, Zero-Nag)
+      final cachedResult = await getCachedLocationUseCase();
+      cachedLoc = cachedResult.fold((_) => null, (loc) => loc);
+
+      // 2. التحقق من أي تغير في التوقيت الصيفي/الشتوي للجهاز
       final tzChanged = await checkTimezoneOffsetChange();
 
-      final position = await LocationService.determinePosition();
+      // 3. مسار التشغيل العادي بدون إجبار GPS:
+      if (!forceRefresh) {
+        if (cachedLoc != null) {
+          final String effectiveTz =
+              cachedLoc.timezone ??
+              CalculationMethodHelper.getTimezoneForCountry(
+                cachedLoc.country,
+              ) ??
+              '';
+          await _handleFetchResult(
+            cachedLoc.latitude,
+            cachedLoc.longitude,
+            cachedLoc.city,
+            cachedLoc.country,
+            lastSync: cachedLoc.lastSync,
+            timezone: effectiveTz.isEmpty ? null : effectiveTz,
+            isManual: cachedLoc.isManual,
+          );
+
+          final bool isFresh =
+              cachedLoc.lastSync != null &&
+              DateTime.now().difference(cachedLoc.lastSync!) <
+                  const Duration(hours: 24);
+
+          if (!isFresh && !cachedLoc.isManual) {
+            unawaited(_trySilentBackgroundGpsRefresh(cachedLoc));
+          }
+          return;
+        }
+
+        // أول تشغيل للتطبيق (لا يوجد موقع محفوظ): نعطي المستخدم خياراً واضحاً بدون نوافذ نظام قسرية
+        emit(PrayerTimesFirstLaunchChoiceRequired());
+        return;
+      }
+
+      // 4. مسار التحديث الصريح من المستخدم (forceRefresh == true):
+      final GpsIssueReason? gpsIssue =
+          await LocationService.checkGpsAvailability();
+      if (gpsIssue != null) {
+        emit(
+          PrayerTimesGpsActionRequired(
+            reason: gpsIssue,
+            hasCachedLocation: cachedLoc != null,
+          ),
+        );
+        if (cachedLoc != null) {
+          await Future<void>.delayed(Duration.zero);
+          await _handleFetchResult(
+            cachedLoc.latitude,
+            cachedLoc.longitude,
+            cachedLoc.city,
+            cachedLoc.country,
+            lastSync: cachedLoc.lastSync,
+            timezone: cachedLoc.timezone,
+            isManual: cachedLoc.isManual,
+          );
+        }
+        return;
+      }
+
+      final position = await LocationService.getCurrentPositionOnly();
       final details = await LocationService.getLocationDetails(position);
+      final now = DateTime.now();
 
       log(
         "Fetching prayer times for location: ${details.city}, ${details.country} (lat: ${position.latitude}, lng: ${position.longitude})",
       );
 
-      // 2. إذا ضغط المستخدم على زر التحديث، نفرغ كاش الجدولة ونلغي أي منبهات سابقة ونعيد جدولتها
       if (forceRescheduleAlarms && !tzChanged) {
         final prefs = sl<SharedPreferences>();
         await prefs.remove('scheduled_until_date');
@@ -141,9 +238,64 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
         position.longitude,
         details.city,
         details.country,
+        lastSync: now,
+        timezone: details.timezone,
+        isManual: false,
       );
     } catch (e) {
-      await loadPrayerTimesFromCache();
+      if (cachedLoc != null) {
+        await loadPrayerTimesFromCache();
+      } else {
+        emit(PrayerTimesNeedsManualLocation());
+      }
+    }
+  }
+
+  /// تحديث صامت في الخلفية عند انتهاء صلاحية الكاش (>= 24 ساعة) بشرط جاهزية الـ GPS والصلاحية بالفعل.
+  Future<void> _trySilentBackgroundGpsRefresh(LocationEntity cachedLoc) async {
+    if (_silentRefreshInFlight) return;
+    _silentRefreshInFlight = true;
+    try {
+      final issue = await LocationService.checkGpsAvailability();
+      if (issue != null) return;
+
+      final position = await LocationService.getCurrentPositionOnly();
+      final distanceMeters = Geolocator.distanceBetween(
+        cachedLoc.latitude,
+        cachedLoc.longitude,
+        position.latitude,
+        position.longitude,
+      );
+      final now = DateTime.now();
+
+      if (distanceMeters > 2000) {
+        final details = await LocationService.getLocationDetails(position);
+        await _handleFetchResult(
+          position.latitude,
+          position.longitude,
+          details.city,
+          details.country,
+          lastSync: now,
+          timezone: details.timezone,
+          isManual: false,
+        );
+      } else {
+        await saveLocationUseCase(
+          LocationEntity(
+            latitude: cachedLoc.latitude,
+            longitude: cachedLoc.longitude,
+            city: cachedLoc.city,
+            country: cachedLoc.country,
+            lastSync: now,
+            timezone: cachedLoc.timezone,
+            isManual: false,
+          ),
+        );
+      }
+    } catch (e) {
+      log("Silent background GPS refresh skipped: $e");
+    } finally {
+      _silentRefreshInFlight = false;
     }
   }
 
@@ -153,12 +305,25 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     String city, [
     String? country,
   ]) async {
+    final String? manualTimezone = _pendingManualTimezone;
+    _pendingManualTimezone = null;
     emit(PrayerTimesLoading());
     await checkTimezoneOffsetChange();
+    final String? effectiveTimezone =
+        manualTimezone ??
+        CalculationMethodHelper.getTimezoneForCountry(country);
     log(
-      "Fetching prayer times for manually entered location: $city, $country (lat: $lat, lng: $lng)",
+      "Fetching prayer times for manually entered location: $city, $country (lat: $lat, lng: $lng, tz: $effectiveTimezone)",
     );
-    await _handleFetchResult(lat, lng, city, country);
+    await _handleFetchResult(
+      lat,
+      lng,
+      city,
+      country,
+      lastSync: DateTime.now(),
+      timezone: effectiveTimezone,
+      isManual: true,
+    );
   }
 
   Future<void> loadPrayerTimesFromCache() async {
@@ -168,13 +333,16 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
 
     result.fold((failure) => emit(PrayerTimesNeedsManualLocation()), (loc) {
       log(
-        "No location from GPS, but found cached location: ${loc.city}, ${loc.country}. Fetching prayer times for cached location...",
+        "Loading prayer times from cached location: ${loc.city}, ${loc.country}.",
       );
       return _handleFetchResult(
         loc.latitude,
         loc.longitude,
         loc.city,
         loc.country,
+        lastSync: loc.lastSync,
+        timezone: loc.timezone,
+        isManual: loc.isManual,
       );
     });
   }
@@ -213,7 +381,12 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     final locResult = await getCachedLocationUseCase();
     locResult.fold((l) => null, (loc) {
       locationName = '${loc.city}، ${loc.country}';
-      _checkBackgroundScheduling(loc.latitude, loc.longitude, loc.city, loc.country);
+      _checkBackgroundScheduling(
+        loc.latitude,
+        loc.longitude,
+        loc.city,
+        loc.country,
+      );
     });
     final hijriDate = HijriCalendar.now().toFormat("dd MMMM yyyy");
 
@@ -222,7 +395,6 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     if (nextPrayer.time != null) {
       await scheduleNextAlarm(nextPrayer.time!, prayerTimes, iqamaDelays);
     }
-
   }
 
   // -------------------------------------------------------------------
@@ -249,6 +421,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
           location.longitude,
           location.city,
           location.country,
+          lastSync: location.lastSync,
+          timezone: location.timezone,
+          isManual: location.isManual,
         );
       },
     );
@@ -282,6 +457,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
           lng: location.longitude,
           city: location.city,
           country: location.country,
+          lastSync: location.lastSync,
+          timezone: location.timezone,
+          isManual: location.isManual,
         );
 
         result.fold(
@@ -314,7 +492,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
 
     if (sound == 1 || sound == 2) {
       final isFajr = sound == 2;
-      String audioPath = isFajr ? 'assets/sounds/fajr_azan.mp3' : 'assets/sounds/adhan.mp3';
+      String audioPath = isFajr
+          ? 'assets/sounds/fajr_azan.mp3'
+          : 'assets/sounds/adhan.mp3';
       double volume = adhanVolume;
       bool enableVibration = pref.getBool('isAdhanVibrationEnabled') ?? true;
 
@@ -326,9 +506,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
 
           final effectiveSource = (config != null && config.hasAudioOverride)
               ? config.audioSource
-              : (isFajr && globalAudioSource.id == AudioSourceConfig.defaultMishary.id
-                  ? AudioSourceConfig.defaultBuiltInFallback(isFajr: true)
-                  : globalAudioSource);
+              : (isFajr &&
+                        globalAudioSource.id ==
+                            AudioSourceConfig.defaultMishary.id
+                    ? AudioSourceConfig.defaultBuiltInFallback(isFajr: true)
+                    : globalAudioSource);
 
           volume = config?.volume ?? adhanVolume;
           enableVibration = config?.isVibrationEnabled ?? enableVibration;
@@ -341,7 +523,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
           }
         }
       } catch (e) {
-        log('⚠️ [testNotification] Could not resolve configured adhan audio: $e');
+        log(
+          '⚠️ [testNotification] Could not resolve configured adhan audio: $e',
+        );
       }
 
       // 👈 أذان أو أذان الفجر — بنستخدم باكيدج alarm مع الصوت المختار
@@ -366,13 +550,16 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
               ? config.audioSource
               : globalAudioSource;
 
-          final resolved = await sl<BasePlayableAudioResolver>().resolveIqamaAudio(effectiveSource);
+          final resolved = await sl<BasePlayableAudioResolver>()
+              .resolveIqamaAudio(effectiveSource);
           if (!resolved.isAsset) {
             customIqamaPath = resolved.path;
           }
         }
       } catch (e) {
-        log('⚠️ [testNotification] Could not resolve configured iqama audio: $e');
+        log(
+          '⚠️ [testNotification] Could not resolve configured iqama audio: $e',
+        );
       }
 
       if (customIqamaPath != null) {

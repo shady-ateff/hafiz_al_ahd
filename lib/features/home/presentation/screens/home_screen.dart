@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_states.dart';
+import 'package:hafiz_al_ahd/features/home/presentation/widgets/location_action_dialogs.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/manual_location_dialog.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/prayer_times_grid.dart';
@@ -21,8 +22,21 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen>
-    with AutomaticKeepAliveClientMixin, RouteAware {
+    with AutomaticKeepAliveClientMixin, RouteAware, WidgetsBindingObserver {
   bool _isRouteCurrent = true;
+  bool _isLocationDialogOpen = false;
+  bool _pendingRetryGpsOnResume = false;
+  bool _pendingGpsForceReschedule = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _handleLocationState(context.read<PrayerTimesCubit>().state);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -35,9 +49,120 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _handleLocationState(context.read<PrayerTimesCubit>().state);
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _pendingRetryGpsOnResume &&
+        mounted) {
+      _pendingRetryGpsOnResume = false;
+      final bool forceReschedule = _pendingGpsForceReschedule;
+      _pendingGpsForceReschedule = false;
+      context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(
+            forceRefresh: true,
+            forceRescheduleAlarms: forceReschedule,
+          );
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     routeObserver.unsubscribe(this);
     super.dispose();
+  }
+
+  Future<void> _openManualDialog({bool isFromSettings = false}) async {
+    if (_isLocationDialogOpen || !mounted) return;
+    _isLocationDialogOpen = true;
+    try {
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: isFromSettings,
+        builder: (_) => ManualLocationDialog(isFromSettings: isFromSettings),
+      );
+    } finally {
+      _isLocationDialogOpen = false;
+    }
+  }
+
+  Future<void> _handleLocationState(PrayerTimesStates state) async {
+    if (!mounted ||
+        _isLocationDialogOpen ||
+        !isEffectivelyActive ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+
+    if (state is PrayerTimesFirstLaunchChoiceRequired) {
+      _isLocationDialogOpen = true;
+      bool chooseManual = false;
+      bool chooseGps = false;
+      try {
+        await showFirstLaunchLocationChoiceDialog(
+          context,
+          onChooseGps: () => chooseGps = true,
+          onChooseManual: () => chooseManual = true,
+        );
+      } finally {
+        _isLocationDialogOpen = false;
+      }
+      if (!mounted) return;
+      if (chooseGps) {
+        await context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(
+              forceRefresh: true,
+              forceRescheduleAlarms: true,
+            );
+      } else if (chooseManual) {
+        await _openManualDialog(isFromSettings: false);
+      }
+      return;
+    }
+
+    if (state is PrayerTimesGpsActionRequired) {
+      _isLocationDialogOpen = true;
+      bool chooseManual = false;
+      try {
+        await showGpsActionRequiredDialog(
+          context,
+          reason: state.reason,
+          hasCachedLocation: state.hasCachedLocation,
+          forceRescheduleAlarms: true,
+          onOpeningExternalSettings: () {
+            _pendingRetryGpsOnResume = true;
+            _pendingGpsForceReschedule = true;
+          },
+          onChooseManual: () => chooseManual = true,
+        );
+      } finally {
+        _isLocationDialogOpen = false;
+      }
+      if (!mounted) return;
+      if (chooseManual) {
+        await _openManualDialog(isFromSettings: state.hasCachedLocation);
+      }
+      return;
+    }
+
+    if (state is PrayerTimesNeedsManualLocation) {
+      await _openManualDialog(isFromSettings: false);
+      return;
+    }
+
+    if (state is PrayerTimesError) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(state.message)));
+    }
   }
 
   @override
@@ -84,24 +209,16 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             onPressed: () {
-              context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(forceRescheduleAlarms: true);
+              context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(
+                    forceRefresh: true,
+                    forceRescheduleAlarms: true,
+                  );
             },
           ),
         ],
         title: BlocConsumer<PrayerTimesCubit, PrayerTimesStates>(
           listener: (context, state) {
-            if (state is PrayerTimesNeedsManualLocation) {
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (context) => const ManualLocationDialog(),
-              );
-            }
-            if (state is PrayerTimesError) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(state.message)));
-            }
+            _handleLocationState(state);
           },
           builder: (context, state) {
             return Row(
@@ -148,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen>
           color: AppColors.secondaryGold,
           onRefresh: () async {
             await context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(
+              forceRefresh: true,
               forceRescheduleAlarms: true,
             );
           },

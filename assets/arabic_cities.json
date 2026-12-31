@@ -1,0 +1,1708 @@
+{
+    "countries": [
+        {
+            "code": "EG",
+            "nameAr": "مصر",
+            "cities": [
+                {
+                    "nameAr": "القاهرة",
+                    "lat": 30.0444,
+                    "lng": 31.2357,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الجيزة",
+                    "lat": 30.0131,
+                    "lng": 31.2089,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الإسكندرية",
+                    "lat": 31.2001,
+                    "lng": 29.9187,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "المنصورة",
+                    "lat": 31.0409,
+                    "lng": 31.3785,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الزقازيق",
+                    "lat": 30.5877,
+                    "lng": 31.5020,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "طنطا",
+                    "lat": 30.7865,
+                    "lng": 31.0004,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "بنها",
+                    "lat": 30.4660,
+                    "lng": 31.1848,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "شبين الكوم",
+                    "lat": 30.5526,
+                    "lng": 31.0090,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "دمنهور",
+                    "lat": 31.0341,
+                    "lng": 30.4682,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "كفر الشيخ",
+                    "lat": 31.1107,
+                    "lng": 30.9388,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "دمياط",
+                    "lat": 31.4175,
+                    "lng": 31.8144,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "بورسعيد",
+                    "lat": 31.2653,
+                    "lng": 32.3019,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الإسماعيلية",
+                    "lat": 30.5965,
+                    "lng": 32.2715,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "السويس",
+                    "lat": 29.9668,
+                    "lng": 32.5498,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "العريش",
+                    "lat": 31.1316,
+                    "lng": 33.7984,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "شرم الشيخ",
+                    "lat": 27.9158,
+                    "lng": 34.3299,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الفيوم",
+                    "lat": 29.3084,
+                    "lng": 30.8428,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "بني سويف",
+                    "lat": 29.0661,
+                    "lng": 31.0994,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "المنيا",
+                    "lat": 28.1099,
+                    "lng": 30.7503,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "أسيوط",
+                    "lat": 27.1809,
+                    "lng": 31.1837,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "سوهاج",
+                    "lat": 26.5569,
+                    "lng": 31.6948,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "قنا",
+                    "lat": 26.1551,
+                    "lng": 32.7160,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الأقصر",
+                    "lat": 25.6872,
+                    "lng": 32.6396,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "أسوان",
+                    "lat": 24.0889,
+                    "lng": 32.8998,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الغردقة",
+                    "lat": 27.2579,
+                    "lng": 33.8116,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "الخارجة",
+                    "lat": 25.4390,
+                    "lng": 30.5586,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "مرسى مطروح",
+                    "lat": 31.3543,
+                    "lng": 27.2373,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "العاشر من رمضان",
+                    "lat": 30.3005,
+                    "lng": 31.7418,
+                    "timezone": "Africa/Cairo"
+                },
+                {
+                    "nameAr": "السادس من أكتوبر",
+                    "lat": 29.9285,
+                    "lng": 30.9188,
+                    "timezone": "Africa/Cairo"
+                }
+            ]
+        },
+        {
+            "code": "SA",
+            "nameAr": "السعودية",
+            "cities": [
+                {
+                    "nameAr": "الرياض",
+                    "lat": 24.7136,
+                    "lng": 46.6753,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "مكة المكرمة",
+                    "lat": 21.3891,
+                    "lng": 39.8579,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "المدينة المنورة",
+                    "lat": 24.5247,
+                    "lng": 39.5692,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "جدة",
+                    "lat": 21.4858,
+                    "lng": 39.1925,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الدمام",
+                    "lat": 26.4207,
+                    "lng": 50.0888,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الخبر",
+                    "lat": 26.2172,
+                    "lng": 50.1971,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الظهران",
+                    "lat": 26.2361,
+                    "lng": 50.0393,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الهفوف (الأحساء)",
+                    "lat": 25.3833,
+                    "lng": 49.5833,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الجبيل",
+                    "lat": 27.0046,
+                    "lng": 49.6460,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الطائف",
+                    "lat": 21.2703,
+                    "lng": 40.4158,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "أبها",
+                    "lat": 18.2164,
+                    "lng": 42.5053,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "خميس مشيط",
+                    "lat": 18.3060,
+                    "lng": 42.7294,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "بريدة",
+                    "lat": 26.3260,
+                    "lng": 43.9750,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "عنيزة",
+                    "lat": 26.0840,
+                    "lng": 43.9935,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "حائل",
+                    "lat": 27.5114,
+                    "lng": 41.7208,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "تبوك",
+                    "lat": 28.3838,
+                    "lng": 36.5550,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "نجران",
+                    "lat": 17.5656,
+                    "lng": 44.2289,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "جازان",
+                    "lat": 16.8892,
+                    "lng": 42.5511,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "الباحة",
+                    "lat": 20.0129,
+                    "lng": 41.4677,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "سكاكا",
+                    "lat": 29.9697,
+                    "lng": 40.2064,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "عرعر",
+                    "lat": 30.9753,
+                    "lng": 41.0381,
+                    "timezone": "Asia/Riyadh"
+                },
+                {
+                    "nameAr": "ينبع",
+                    "lat": 24.0232,
+                    "lng": 38.1900,
+                    "timezone": "Asia/Riyadh"
+                }
+            ]
+        },
+        {
+            "code": "MA",
+            "nameAr": "المغرب",
+            "cities": [
+                {
+                    "nameAr": "الرباط",
+                    "lat": 34.0209,
+                    "lng": -6.8416,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الدار البيضاء",
+                    "lat": 33.5731,
+                    "lng": -7.5898,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "فاس",
+                    "lat": 34.0181,
+                    "lng": -5.0078,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "مراكش",
+                    "lat": 31.6295,
+                    "lng": -7.9811,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "طنجة",
+                    "lat": 35.7595,
+                    "lng": -5.8340,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "أكادير",
+                    "lat": 30.4278,
+                    "lng": -9.5981,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "مكناس",
+                    "lat": 33.8935,
+                    "lng": -5.5473,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "وجدة",
+                    "lat": 34.6814,
+                    "lng": -1.9086,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "القنيطرة",
+                    "lat": 34.2610,
+                    "lng": -6.5802,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "تطوان",
+                    "lat": 35.5785,
+                    "lng": -5.3684,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "سلا",
+                    "lat": 34.0531,
+                    "lng": -6.7985,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "المحمدية",
+                    "lat": 33.6861,
+                    "lng": -7.3830,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "بني ملال",
+                    "lat": 32.3373,
+                    "lng": -6.3498,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "خريبكة",
+                    "lat": 32.8811,
+                    "lng": -6.9063,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "آسفي",
+                    "lat": 32.2994,
+                    "lng": -9.2372,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الجديدة",
+                    "lat": 33.2316,
+                    "lng": -8.5007,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الناظور",
+                    "lat": 35.1681,
+                    "lng": -2.9335,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "تازة",
+                    "lat": 34.2100,
+                    "lng": -4.0100,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "سطات",
+                    "lat": 33.0010,
+                    "lng": -7.6166,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "العرائش",
+                    "lat": 35.1932,
+                    "lng": -6.1557,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الحسيمة",
+                    "lat": 35.2517,
+                    "lng": -3.9372,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "ورزازات",
+                    "lat": 30.9189,
+                    "lng": -6.8934,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الراشيدية",
+                    "lat": 31.9314,
+                    "lng": -4.4266,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "العيون",
+                    "lat": 27.1536,
+                    "lng": -13.2033,
+                    "timezone": "Africa/Casablanca"
+                },
+                {
+                    "nameAr": "الداخلة",
+                    "lat": 23.7185,
+                    "lng": -15.9582,
+                    "timezone": "Africa/Casablanca"
+                }
+            ]
+        },
+        {
+            "code": "DZ",
+            "nameAr": "الجزائر",
+            "cities": [
+                {
+                    "nameAr": "الجزائر العاصمة",
+                    "lat": 36.7538,
+                    "lng": 3.0588,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "وهران",
+                    "lat": 35.6971,
+                    "lng": -0.6308,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "قسنطينة",
+                    "lat": 36.3650,
+                    "lng": 6.6147,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "عنابة",
+                    "lat": 36.9000,
+                    "lng": 7.7667,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "البليدة",
+                    "lat": 36.4700,
+                    "lng": 2.8300,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "باتنة",
+                    "lat": 35.5559,
+                    "lng": 6.1741,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "سطيف",
+                    "lat": 36.1911,
+                    "lng": 5.4137,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "تلمسان",
+                    "lat": 34.8783,
+                    "lng": -1.3150,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "بجاية",
+                    "lat": 36.7509,
+                    "lng": 5.0567,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "بسكرة",
+                    "lat": 34.8504,
+                    "lng": 5.7281,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "سيدي بلعباس",
+                    "lat": 35.1899,
+                    "lng": -0.6309,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "تيزي وزو",
+                    "lat": 36.7169,
+                    "lng": 4.0497,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "ورقلة",
+                    "lat": 31.9493,
+                    "lng": 5.3250,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "تيارت",
+                    "lat": 35.3710,
+                    "lng": 1.3170,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "الجلفة",
+                    "lat": 34.6728,
+                    "lng": 3.2630,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "مستغانم",
+                    "lat": 35.9311,
+                    "lng": 0.0892,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "الشلف",
+                    "lat": 36.1652,
+                    "lng": 1.3345,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "أدرار",
+                    "lat": 27.8742,
+                    "lng": -0.2939,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "بشار",
+                    "lat": 31.6167,
+                    "lng": -2.2167,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "تمنراست",
+                    "lat": 22.7850,
+                    "lng": 5.5228,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "غرداية",
+                    "lat": 32.4909,
+                    "lng": 3.6735,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "برج بوعريريج",
+                    "lat": 36.0732,
+                    "lng": 4.7611,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "سكيكدة",
+                    "lat": 36.8762,
+                    "lng": 6.9092,
+                    "timezone": "Africa/Algiers"
+                },
+                {
+                    "nameAr": "جيجل",
+                    "lat": 36.8205,
+                    "lng": 5.7667,
+                    "timezone": "Africa/Algiers"
+                }
+            ]
+        },
+        {
+            "code": "YE",
+            "nameAr": "اليمن",
+            "cities": [
+                {
+                    "nameAr": "صنعاء",
+                    "lat": 15.3694,
+                    "lng": 44.1910,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "عدن",
+                    "lat": 12.7855,
+                    "lng": 45.0187,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "تعز",
+                    "lat": 13.5795,
+                    "lng": 44.0209,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "الحديدة",
+                    "lat": 14.7979,
+                    "lng": 42.9540,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "إب",
+                    "lat": 13.9667,
+                    "lng": 44.1833,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "ذمار",
+                    "lat": 14.5426,
+                    "lng": 44.4051,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "المكلا",
+                    "lat": 14.5425,
+                    "lng": 49.1242,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "سيئون",
+                    "lat": 15.9430,
+                    "lng": 48.7873,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "مأرب",
+                    "lat": 15.4622,
+                    "lng": 45.3258,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "صعدة",
+                    "lat": 16.9402,
+                    "lng": 43.7639,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "حجة",
+                    "lat": 15.6917,
+                    "lng": 43.6058,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "البيضاء",
+                    "lat": 13.9852,
+                    "lng": 45.5727,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "عمران",
+                    "lat": 15.6594,
+                    "lng": 43.9439,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "المحويت",
+                    "lat": 15.4701,
+                    "lng": 43.5448,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "الحوطة (لحج)",
+                    "lat": 13.0567,
+                    "lng": 44.8819,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "زنجبار (أبين)",
+                    "lat": 13.1287,
+                    "lng": 45.3807,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "عتق (شبوة)",
+                    "lat": 14.5377,
+                    "lng": 46.8319,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "الضالع",
+                    "lat": 13.6957,
+                    "lng": 44.7314,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "الغيضة (المهرة)",
+                    "lat": 16.2189,
+                    "lng": 52.1760,
+                    "timezone": "Asia/Aden"
+                },
+                {
+                    "nameAr": "الجبين (ريمة)",
+                    "lat": 14.6852,
+                    "lng": 43.7118,
+                    "timezone": "Asia/Aden"
+                }
+            ]
+        },
+        {
+            "code": "SD",
+            "nameAr": "السودان",
+            "cities": [
+                {
+                    "nameAr": "الخرطوم",
+                    "lat": 15.5007,
+                    "lng": 32.5599,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "أم درمان",
+                    "lat": 15.6445,
+                    "lng": 32.4777,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "الخرطوم بحري",
+                    "lat": 15.6333,
+                    "lng": 32.5333,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "بورتسودان",
+                    "lat": 19.6158,
+                    "lng": 37.2164,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "ود مدني",
+                    "lat": 14.4012,
+                    "lng": 33.5199,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "الأبيض",
+                    "lat": 13.1842,
+                    "lng": 30.2167,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "كسلا",
+                    "lat": 15.4510,
+                    "lng": 36.3999,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "القضارف",
+                    "lat": 14.0349,
+                    "lng": 35.3834,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "نيالا",
+                    "lat": 12.0489,
+                    "lng": 24.8807,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "الفاشر",
+                    "lat": 13.6279,
+                    "lng": 25.3494,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "كوستي",
+                    "lat": 13.1629,
+                    "lng": 32.6635,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "عطبرة",
+                    "lat": 17.7022,
+                    "lng": 33.9864,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "الدمازين",
+                    "lat": 11.7891,
+                    "lng": 34.3592,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "سنار",
+                    "lat": 13.5691,
+                    "lng": 33.5672,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "شندي",
+                    "lat": 16.6915,
+                    "lng": 33.4341,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "دنقلا",
+                    "lat": 19.1698,
+                    "lng": 30.4749,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "كادوقلي",
+                    "lat": 11.0111,
+                    "lng": 29.7183,
+                    "timezone": "Africa/Khartoum"
+                },
+                {
+                    "nameAr": "الجنينة",
+                    "lat": 13.4526,
+                    "lng": 22.4473,
+                    "timezone": "Africa/Khartoum"
+                }
+            ]
+        },
+        {
+            "code": "AE",
+            "nameAr": "الإمارات",
+            "cities": [
+                {
+                    "nameAr": "أبو ظبي",
+                    "lat": 24.4539,
+                    "lng": 54.3773,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "دبي",
+                    "lat": 25.2048,
+                    "lng": 55.2708,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "الشارقة",
+                    "lat": 25.3463,
+                    "lng": 55.4209,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "عجمان",
+                    "lat": 25.4052,
+                    "lng": 55.5136,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "رأس الخيمة",
+                    "lat": 25.7895,
+                    "lng": 55.9432,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "الفجيرة",
+                    "lat": 25.1288,
+                    "lng": 56.3265,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "أم القيوين",
+                    "lat": 25.5647,
+                    "lng": 55.5552,
+                    "timezone": "Asia/Dubai"
+                },
+                {
+                    "nameAr": "العين",
+                    "lat": 24.1302,
+                    "lng": 55.8023,
+                    "timezone": "Asia/Dubai"
+                }
+            ]
+        },
+        {
+            "code": "KW",
+            "nameAr": "الكويت",
+            "cities": [
+                {
+                    "nameAr": "مدينة الكويت",
+                    "lat": 29.3759,
+                    "lng": 47.9774,
+                    "timezone": "Asia/Kuwait"
+                },
+                {
+                    "nameAr": "حولي",
+                    "lat": 29.3328,
+                    "lng": 48.0286,
+                    "timezone": "Asia/Kuwait"
+                },
+                {
+                    "nameAr": "الفروانية",
+                    "lat": 29.2775,
+                    "lng": 47.9586,
+                    "timezone": "Asia/Kuwait"
+                },
+                {
+                    "nameAr": "الأحمدي",
+                    "lat": 29.0769,
+                    "lng": 48.0839,
+                    "timezone": "Asia/Kuwait"
+                },
+                {
+                    "nameAr": "الجهراء",
+                    "lat": 29.3375,
+                    "lng": 47.6581,
+                    "timezone": "Asia/Kuwait"
+                },
+                {
+                    "nameAr": "مبارك الكبير",
+                    "lat": 29.2122,
+                    "lng": 48.0606,
+                    "timezone": "Asia/Kuwait"
+                }
+            ]
+        },
+        {
+            "code": "QA",
+            "nameAr": "قطر",
+            "cities": [
+                {
+                    "nameAr": "الدوحة",
+                    "lat": 25.2854,
+                    "lng": 51.5310,
+                    "timezone": "Asia/Qatar"
+                },
+                {
+                    "nameAr": "الريان",
+                    "lat": 25.2919,
+                    "lng": 51.4244,
+                    "timezone": "Asia/Qatar"
+                },
+                {
+                    "nameAr": "الوكرة",
+                    "lat": 25.1715,
+                    "lng": 51.6034,
+                    "timezone": "Asia/Qatar"
+                },
+                {
+                    "nameAr": "الخور",
+                    "lat": 25.6804,
+                    "lng": 51.4969,
+                    "timezone": "Asia/Qatar"
+                }
+            ]
+        },
+        {
+            "code": "BH",
+            "nameAr": "البحرين",
+            "cities": [
+                {
+                    "nameAr": "المنامة",
+                    "lat": 26.2285,
+                    "lng": 50.5860,
+                    "timezone": "Asia/Bahrain"
+                },
+                {
+                    "nameAr": "المحرق",
+                    "lat": 26.2572,
+                    "lng": 50.6119,
+                    "timezone": "Asia/Bahrain"
+                },
+                {
+                    "nameAr": "الرفاع",
+                    "lat": 26.1300,
+                    "lng": 50.5550,
+                    "timezone": "Asia/Bahrain"
+                },
+                {
+                    "nameAr": "مدينة عيسى",
+                    "lat": 26.1736,
+                    "lng": 50.5478,
+                    "timezone": "Asia/Bahrain"
+                }
+            ]
+        },
+        {
+            "code": "OM",
+            "nameAr": "عُمان",
+            "cities": [
+                {
+                    "nameAr": "مسقط",
+                    "lat": 23.5880,
+                    "lng": 58.3829,
+                    "timezone": "Asia/Muscat"
+                },
+                {
+                    "nameAr": "صلالة",
+                    "lat": 17.0151,
+                    "lng": 54.0924,
+                    "timezone": "Asia/Muscat"
+                },
+                {
+                    "nameAr": "صحار",
+                    "lat": 24.3643,
+                    "lng": 56.7468,
+                    "timezone": "Asia/Muscat"
+                },
+                {
+                    "nameAr": "نزوى",
+                    "lat": 22.9333,
+                    "lng": 57.5333,
+                    "timezone": "Asia/Muscat"
+                },
+                {
+                    "nameAr": "صور",
+                    "lat": 22.5667,
+                    "lng": 59.5289,
+                    "timezone": "Asia/Muscat"
+                }
+            ]
+        },
+        {
+            "code": "JO",
+            "nameAr": "الأردن",
+            "cities": [
+                {
+                    "nameAr": "عمّان",
+                    "lat": 31.9454,
+                    "lng": 35.9284,
+                    "timezone": "Asia/Amman"
+                },
+                {
+                    "nameAr": "الزرقاء",
+                    "lat": 32.0728,
+                    "lng": 36.0880,
+                    "timezone": "Asia/Amman"
+                },
+                {
+                    "nameAr": "إربد",
+                    "lat": 32.5568,
+                    "lng": 35.8469,
+                    "timezone": "Asia/Amman"
+                },
+                {
+                    "nameAr": "العقبة",
+                    "lat": 29.5321,
+                    "lng": 35.0063,
+                    "timezone": "Asia/Amman"
+                },
+                {
+                    "nameAr": "السلط",
+                    "lat": 32.0392,
+                    "lng": 35.7272,
+                    "timezone": "Asia/Amman"
+                },
+                {
+                    "nameAr": "الكرك",
+                    "lat": 31.1853,
+                    "lng": 35.7048,
+                    "timezone": "Asia/Amman"
+                }
+            ]
+        },
+        {
+            "code": "PS",
+            "nameAr": "فلسطين",
+            "cities": [
+                {
+                    "nameAr": "القدس",
+                    "lat": 31.7683,
+                    "lng": 35.2137,
+                    "timezone": "Asia/Jerusalem"
+                },
+                {
+                    "nameAr": "غزة",
+                    "lat": 31.5017,
+                    "lng": 34.4668,
+                    "timezone": "Asia/Gaza"
+                },
+                {
+                    "nameAr": "رام الله",
+                    "lat": 31.9038,
+                    "lng": 35.2034,
+                    "timezone": "Asia/Hebron"
+                },
+                {
+                    "nameAr": "الخليل",
+                    "lat": 31.5326,
+                    "lng": 35.0998,
+                    "timezone": "Asia/Hebron"
+                },
+                {
+                    "nameAr": "نابلس",
+                    "lat": 32.2211,
+                    "lng": 35.2544,
+                    "timezone": "Asia/Hebron"
+                },
+                {
+                    "nameAr": "بيت لحم",
+                    "lat": 31.7054,
+                    "lng": 35.2024,
+                    "timezone": "Asia/Hebron"
+                },
+                {
+                    "nameAr": "جنين",
+                    "lat": 32.4573,
+                    "lng": 35.2869,
+                    "timezone": "Asia/Hebron"
+                },
+                {
+                    "nameAr": "خان يونس",
+                    "lat": 31.3462,
+                    "lng": 34.3063,
+                    "timezone": "Asia/Gaza"
+                }
+            ]
+        },
+        {
+            "code": "IQ",
+            "nameAr": "العراق",
+            "cities": [
+                {
+                    "nameAr": "بغداد",
+                    "lat": 33.3152,
+                    "lng": 44.3661,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "البصرة",
+                    "lat": 30.5085,
+                    "lng": 47.7804,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "الموصل",
+                    "lat": 36.3350,
+                    "lng": 43.1189,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "أربيل",
+                    "lat": 36.1911,
+                    "lng": 44.0092,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "النجف",
+                    "lat": 31.9985,
+                    "lng": 44.3398,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "كربلاء",
+                    "lat": 32.6160,
+                    "lng": 44.0249,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "كركوك",
+                    "lat": 35.4681,
+                    "lng": 44.3922,
+                    "timezone": "Asia/Baghdad"
+                },
+                {
+                    "nameAr": "السليمانية",
+                    "lat": 35.5613,
+                    "lng": 45.4309,
+                    "timezone": "Asia/Baghdad"
+                }
+            ]
+        },
+        {
+            "code": "SY",
+            "nameAr": "سوريا",
+            "cities": [
+                {
+                    "nameAr": "دمشق",
+                    "lat": 33.5138,
+                    "lng": 36.2765,
+                    "timezone": "Asia/Damascus"
+                },
+                {
+                    "nameAr": "حلب",
+                    "lat": 36.2021,
+                    "lng": 37.1343,
+                    "timezone": "Asia/Damascus"
+                },
+                {
+                    "nameAr": "حمص",
+                    "lat": 34.7324,
+                    "lng": 36.7137,
+                    "timezone": "Asia/Damascus"
+                },
+                {
+                    "nameAr": "حماة",
+                    "lat": 35.1318,
+                    "lng": 36.7578,
+                    "timezone": "Asia/Damascus"
+                },
+                {
+                    "nameAr": "اللاذقية",
+                    "lat": 35.5317,
+                    "lng": 35.7901,
+                    "timezone": "Asia/Damascus"
+                }
+            ]
+        },
+        {
+            "code": "LB",
+            "nameAr": "لبنان",
+            "cities": [
+                {
+                    "nameAr": "بيروت",
+                    "lat": 33.8938,
+                    "lng": 35.5018,
+                    "timezone": "Asia/Beirut"
+                },
+                {
+                    "nameAr": "طرابلس",
+                    "lat": 34.4367,
+                    "lng": 35.8497,
+                    "timezone": "Asia/Beirut"
+                },
+                {
+                    "nameAr": "صيدا",
+                    "lat": 33.5599,
+                    "lng": 35.3756,
+                    "timezone": "Asia/Beirut"
+                },
+                {
+                    "nameAr": "صور",
+                    "lat": 33.2705,
+                    "lng": 35.2038,
+                    "timezone": "Asia/Beirut"
+                }
+            ]
+        },
+        {
+            "code": "TN",
+            "nameAr": "تونس",
+            "cities": [
+                {
+                    "nameAr": "تونس العاصمة",
+                    "lat": 36.8065,
+                    "lng": 10.1815,
+                    "timezone": "Africa/Tunis"
+                },
+                {
+                    "nameAr": "صفاقس",
+                    "lat": 34.7406,
+                    "lng": 10.7603,
+                    "timezone": "Africa/Tunis"
+                },
+                {
+                    "nameAr": "سوسة",
+                    "lat": 35.8256,
+                    "lng": 10.6084,
+                    "timezone": "Africa/Tunis"
+                },
+                {
+                    "nameAr": "القيروان",
+                    "lat": 35.6781,
+                    "lng": 10.0963,
+                    "timezone": "Africa/Tunis"
+                },
+                {
+                    "nameAr": "بنزرت",
+                    "lat": 37.2744,
+                    "lng": 9.8739,
+                    "timezone": "Africa/Tunis"
+                },
+                {
+                    "nameAr": "قابس",
+                    "lat": 33.8815,
+                    "lng": 10.0982,
+                    "timezone": "Africa/Tunis"
+                }
+            ]
+        },
+        {
+            "code": "LY",
+            "nameAr": "ليبيا",
+            "cities": [
+                {
+                    "nameAr": "طرابلس",
+                    "lat": 32.8872,
+                    "lng": 13.1913,
+                    "timezone": "Africa/Tripoli"
+                },
+                {
+                    "nameAr": "بنغازي",
+                    "lat": 32.1194,
+                    "lng": 20.0868,
+                    "timezone": "Africa/Tripoli"
+                },
+                {
+                    "nameAr": "مصراتة",
+                    "lat": 32.3754,
+                    "lng": 15.0925,
+                    "timezone": "Africa/Tripoli"
+                },
+                {
+                    "nameAr": "الزاوية",
+                    "lat": 32.7571,
+                    "lng": 12.7276,
+                    "timezone": "Africa/Tripoli"
+                },
+                {
+                    "nameAr": "سبها",
+                    "lat": 27.0377,
+                    "lng": 14.4283,
+                    "timezone": "Africa/Tripoli"
+                },
+                {
+                    "nameAr": "البيضاء",
+                    "lat": 32.7627,
+                    "lng": 21.7551,
+                    "timezone": "Africa/Tripoli"
+                }
+            ]
+        },
+        {
+            "code": "MR",
+            "nameAr": "موريتانيا",
+            "cities": [
+                {
+                    "nameAr": "نواكشوط",
+                    "lat": 18.0735,
+                    "lng": -15.9582,
+                    "timezone": "Africa/Nouakchott"
+                },
+                {
+                    "nameAr": "نواذيبو",
+                    "lat": 20.9310,
+                    "lng": -17.0347,
+                    "timezone": "Africa/Nouakchott"
+                },
+                {
+                    "nameAr": "كيفه",
+                    "lat": 16.6166,
+                    "lng": -11.4045,
+                    "timezone": "Africa/Nouakchott"
+                }
+            ]
+        },
+        {
+            "code": "SO",
+            "nameAr": "الصومال",
+            "cities": [
+                {
+                    "nameAr": "مقديشو",
+                    "lat": 2.0469,
+                    "lng": 45.3182,
+                    "timezone": "Africa/Mogadishu"
+                },
+                {
+                    "nameAr": "هرجيسا",
+                    "lat": 9.5600,
+                    "lng": 44.0650,
+                    "timezone": "Africa/Mogadishu"
+                }
+            ]
+        },
+        {
+            "code": "DJ",
+            "nameAr": "جيبوتي",
+            "cities": [
+                {
+                    "nameAr": "جيبوتي",
+                    "lat": 11.5721,
+                    "lng": 43.1456,
+                    "timezone": "Africa/Djibouti"
+                }
+            ]
+        },
+        {
+            "code": "KM",
+            "nameAr": "جزر القمر",
+            "cities": [
+                {
+                    "nameAr": "موروني",
+                    "lat": -11.7172,
+                    "lng": 43.2473,
+                    "timezone": "Indian/Comoro"
+                }
+            ]
+        },
+        {
+            "code": "TR",
+            "nameAr": "تركيا",
+            "cities": [
+                {
+                    "nameAr": "إسطنبول",
+                    "lat": 41.0082,
+                    "lng": 28.9784,
+                    "timezone": "Europe/Istanbul"
+                },
+                {
+                    "nameAr": "أنقرة",
+                    "lat": 39.9334,
+                    "lng": 32.8597,
+                    "timezone": "Europe/Istanbul"
+                },
+                {
+                    "nameAr": "إزمير",
+                    "lat": 38.4237,
+                    "lng": 27.1428,
+                    "timezone": "Europe/Istanbul"
+                },
+                {
+                    "nameAr": "بورصة",
+                    "lat": 40.1885,
+                    "lng": 29.0610,
+                    "timezone": "Europe/Istanbul"
+                },
+                {
+                    "nameAr": "أنطاليا",
+                    "lat": 36.8969,
+                    "lng": 30.7133,
+                    "timezone": "Europe/Istanbul"
+                },
+                {
+                    "nameAr": "قونية",
+                    "lat": 37.8746,
+                    "lng": 32.4932,
+                    "timezone": "Europe/Istanbul"
+                }
+            ]
+        },
+        {
+            "code": "MY",
+            "nameAr": "ماليزيا",
+            "cities": [
+                {
+                    "nameAr": "كوالالمبور",
+                    "lat": 3.1390,
+                    "lng": 101.6869,
+                    "timezone": "Asia/Kuala_Lumpur"
+                },
+                {
+                    "nameAr": "جورج تاون (بينانغ)",
+                    "lat": 5.4141,
+                    "lng": 100.3288,
+                    "timezone": "Asia/Kuala_Lumpur"
+                },
+                {
+                    "nameAr": "جوهور بهرو",
+                    "lat": 1.4927,
+                    "lng": 103.7414,
+                    "timezone": "Asia/Kuala_Lumpur"
+                },
+                {
+                    "nameAr": "كوتشينغ",
+                    "lat": 1.5533,
+                    "lng": 110.3592,
+                    "timezone": "Asia/Kuching"
+                }
+            ]
+        },
+        {
+            "code": "ID",
+            "nameAr": "إندونيسيا",
+            "cities": [
+                {
+                    "nameAr": "جاكرتا",
+                    "lat": -6.2088,
+                    "lng": 106.8456,
+                    "timezone": "Asia/Jakarta"
+                },
+                {
+                    "nameAr": "سورابايا",
+                    "lat": -7.2575,
+                    "lng": 112.7521,
+                    "timezone": "Asia/Jakarta"
+                },
+                {
+                    "nameAr": "باندونغ",
+                    "lat": -6.9175,
+                    "lng": 107.6191,
+                    "timezone": "Asia/Jakarta"
+                },
+                {
+                    "nameAr": "ماكاسار",
+                    "lat": -5.1477,
+                    "lng": 119.4327,
+                    "timezone": "Asia/Makassar"
+                }
+            ]
+        },
+        {
+            "code": "GB",
+            "nameAr": "المملكة المتحدة",
+            "cities": [
+                {
+                    "nameAr": "لندن",
+                    "lat": 51.5072,
+                    "lng": -0.1276,
+                    "timezone": "Europe/London"
+                },
+                {
+                    "nameAr": "برمنغهام",
+                    "lat": 52.4862,
+                    "lng": -1.8904,
+                    "timezone": "Europe/London"
+                },
+                {
+                    "nameAr": "مانشستر",
+                    "lat": 53.4808,
+                    "lng": -2.2426,
+                    "timezone": "Europe/London"
+                },
+                {
+                    "nameAr": "غلاسكو",
+                    "lat": 55.8642,
+                    "lng": -4.2518,
+                    "timezone": "Europe/London"
+                }
+            ]
+        },
+        {
+            "code": "DE",
+            "nameAr": "ألمانيا",
+            "cities": [
+                {
+                    "nameAr": "برلين",
+                    "lat": 52.5200,
+                    "lng": 13.4050,
+                    "timezone": "Europe/Berlin"
+                },
+                {
+                    "nameAr": "ميونخ",
+                    "lat": 48.1351,
+                    "lng": 11.5820,
+                    "timezone": "Europe/Berlin"
+                },
+                {
+                    "nameAr": "فرانكفورت",
+                    "lat": 50.1109,
+                    "lng": 8.6821,
+                    "timezone": "Europe/Berlin"
+                },
+                {
+                    "nameAr": "هامبورغ",
+                    "lat": 53.5511,
+                    "lng": 9.9937,
+                    "timezone": "Europe/Berlin"
+                }
+            ]
+        },
+        {
+            "code": "FR",
+            "nameAr": "فرنسا",
+            "cities": [
+                {
+                    "nameAr": "باريس",
+                    "lat": 48.8566,
+                    "lng": 2.3522,
+                    "timezone": "Europe/Paris"
+                },
+                {
+                    "nameAr": "مرسيليا",
+                    "lat": 43.2965,
+                    "lng": 5.3698,
+                    "timezone": "Europe/Paris"
+                },
+                {
+                    "nameAr": "ليون",
+                    "lat": 45.7640,
+                    "lng": 4.8357,
+                    "timezone": "Europe/Paris"
+                }
+            ]
+        },
+        {
+            "code": "US",
+            "nameAr": "الولايات المتحدة",
+            "cities": [
+                {
+                    "nameAr": "نيويورك",
+                    "lat": 40.7128,
+                    "lng": -74.0060,
+                    "timezone": "America/New_York"
+                },
+                {
+                    "nameAr": "ديربورن (ديترويت)",
+                    "lat": 42.3223,
+                    "lng": -83.1763,
+                    "timezone": "America/Detroit"
+                },
+                {
+                    "nameAr": "واشنطن",
+                    "lat": 38.9072,
+                    "lng": -77.0369,
+                    "timezone": "America/New_York"
+                },
+                {
+                    "nameAr": "شيكاغو",
+                    "lat": 41.8781,
+                    "lng": -87.6298,
+                    "timezone": "America/Chicago"
+                },
+                {
+                    "nameAr": "هيوستن",
+                    "lat": 29.7604,
+                    "lng": -95.3698,
+                    "timezone": "America/Chicago"
+                },
+                {
+                    "nameAr": "لوس أنجلوس",
+                    "lat": 34.0522,
+                    "lng": -118.2437,
+                    "timezone": "America/Los_Angeles"
+                }
+            ]
+        },
+        {
+            "code": "CA",
+            "nameAr": "كندا",
+            "cities": [
+                {
+                    "nameAr": "تورونتو",
+                    "lat": 43.6532,
+                    "lng": -79.3832,
+                    "timezone": "America/Toronto"
+                },
+                {
+                    "nameAr": "مونتريال",
+                    "lat": 45.5017,
+                    "lng": -73.5673,
+                    "timezone": "America/Toronto"
+                },
+                {
+                    "nameAr": "أوتاوا",
+                    "lat": 45.4215,
+                    "lng": -75.6972,
+                    "timezone": "America/Toronto"
+                },
+                {
+                    "nameAr": "فانكوفر",
+                    "lat": 49.2827,
+                    "lng": -123.1207,
+                    "timezone": "America/Vancouver"
+                }
+            ]
+        },
+        {
+            "code": "AU",
+            "nameAr": "أستراليا",
+            "cities": [
+                {
+                    "nameAr": "سيدني",
+                    "lat": -33.8688,
+                    "lng": 151.2093,
+                    "timezone": "Australia/Sydney"
+                },
+                {
+                    "nameAr": "ملبورن",
+                    "lat": -37.8136,
+                    "lng": 144.9631,
+                    "timezone": "Australia/Melbourne"
+                },
+                {
+                    "nameAr": "بيرث",
+                    "lat": -31.9505,
+                    "lng": 115.8605,
+                    "timezone": "Australia/Perth"
+                }
+            ]
+        }
+    ]
+}
