@@ -31,121 +31,138 @@ class TimeDateSection extends StatelessWidget {
     // 👈 قراءة حالة الثيم
     final isDark = context.watch<ThemeCubit>().state.isDark;
 
-    return BlocBuilder<TimeCubit, DateTime>(
-      key: ValueKey(isActive),
-      buildWhen: (previous, current) => isActive,
-      builder: (context, state) {
-        DateTime currentTime = state;
-
-        String time = DateFormat('hh:mm', 'ar').format(currentTime);
-        String seconds = DateFormat('ss', 'ar').format(currentTime);
-        String amPm = DateFormat('a', 'ar').format(currentTime);
-        String dayName = DateFormat('EEEE', 'ar').format(currentTime);
-        String date = DateFormat('d MMMM y', 'ar').format(currentTime);
-        String hijriDate = HijriCalendar.fromDate(currentTime).toFormat("dd MMMM yyyy هـ ");
-
-        return Padding(
-          padding: isMobile
-              ? const EdgeInsets.only(left: 20, right: 20, bottom: 20)
-              : isTabletDesktop
-                  ? const EdgeInsets.symmetric(horizontal: 40, vertical: 10)
-                  : const EdgeInsets.all(1),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                // === 1. قسم الساعة ===
-                ClockSectionBuilder(
-                  scale: scale,
-                  seconds: seconds,
-                  time: time,
-                  amPm: amPm,
+    return RepaintBoundary(
+      child: Padding(
+        padding: isMobile
+            ? const EdgeInsets.only(left: 20, right: 20, bottom: 20)
+            : isTabletDesktop
+                ? const EdgeInsets.symmetric(horizontal: 40, vertical: 10)
+                : const EdgeInsets.all(1),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              // === 1. قسم الساعة ===
+              RepaintBoundary(
+                child: BlocBuilder<TimeCubit, DateTime>(
+                  key: ValueKey('clock_$isActive'),
+                  buildWhen: (previous, current) =>
+                      isActive &&
+                      (previous.second != current.second ||
+                          previous.minute != current.minute ||
+                          previous.hour != current.hour),
+                  builder: (context, currentTime) {
+                    final String time = DateFormat('hh:mm', 'ar').format(currentTime);
+                    final String seconds = DateFormat('ss', 'ar').format(currentTime);
+                    final String amPm = DateFormat('a', 'ar').format(currentTime);
+                    return ClockSectionBuilder(
+                      scale: scale,
+                      seconds: seconds,
+                      time: time,
+                      amPm: amPm,
+                    );
+                  },
                 ),
-                SizedBox(
-                  height: 25 * MediaQuery.sizeOf(context).height * 0.001,
-                ),
+              ),
+              SizedBox(
+                height: 25 * MediaQuery.sizeOf(context).height * 0.001,
+              ),
 
-                // === 3. قسم التاريخ ===
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 10,
-                  children: [
-                    // 👈 التعديل هنا: استخدام لون صريح أو جريديانت حسب الثيم عشان التباين
-                    isDark
-                        ? GradientText(
-                            dayName,
-                            gradient: AppColors.silverGradient,
-                            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                                  fontSize: isLandscape ? 60 : 35,
-                                  color: Colors.white,
-                                  fontFamily: 'Thuluth',
-                                ),
-                          )
-                        : Text(
-                            dayName,
-                            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                                  fontSize: isLandscape ? 60 : 35,
-                                  color: AppColors.secondaryGold, // 👈 لون من الثيم
-                                  fontFamily: 'Thuluth',
-                                ),
-                          ),
+              // === 3. قسم التاريخ (يعيد البناء فقط عند تغير اليوم) ===
+              BlocBuilder<TimeCubit, DateTime>(
+                key: ValueKey('date_$isActive'),
+                buildWhen: (previous, current) =>
+                    isActive &&
+                    (previous.day != current.day ||
+                        previous.month != current.month ||
+                        previous.year != current.year),
+                builder: (context, currentTime) {
+                  final String dayName = DateFormat('EEEE', 'ar').format(currentTime);
+                  final String date = DateFormat('d MMMM y', 'ar').format(currentTime);
+                  final String hijriDate =
+                      HijriCalendar.fromDate(currentTime).toFormat("dd MMMM yyyy هـ ");
 
-                    Flex(
-                      direction: isWatch ? Axis.vertical : Axis.horizontal,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      spacing: isLandscape ? 30.0 : 15.0,
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        Text(
-                          "$date م",
-                          style: GoogleFonts.cairo(
-                            fontSize: isLandscape ? 30 : 16,
-                            color: context.secondaryText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        if (isLandscape) ...[
-                          Container(
-                            height: 30,
-                            width: 2,
-                            decoration: BoxDecoration(
-                              color: AppColors.secondaryGold.withOpacity(0.5),
-                              borderRadius: BorderRadius.circular(2),
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [
+                      // 👈 التعديل هنا: استخدام لون صريح أو جريديانت حسب الثيم عشان التباين
+                      isDark
+                          ? GradientText(
+                              dayName,
+                              gradient: AppColors.silverGradient,
+                              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                    fontSize: isLandscape ? 60 : 35,
+                                    color: Colors.white,
+                                    fontFamily: 'Thuluth',
+                                  ),
+                            )
+                          : Text(
+                              dayName,
+                              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                    fontSize: isLandscape ? 60 : 35,
+                                    color: AppColors.secondaryGold, // 👈 لون من الثيم
+                                    fontFamily: 'Thuluth',
+                                  ),
+                            ),
+
+                      Flex(
+                        direction: isWatch ? Axis.vertical : Axis.horizontal,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        spacing: isLandscape ? 30.0 : 15.0,
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          Text(
+                            "$date م",
+                            style: GoogleFonts.cairo(
+                              fontSize: isLandscape ? 30 : 16,
+                              color: context.secondaryText,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                        ] else
-                          isWatch
-                              ? const SizedBox.shrink()
-                              : Container(
-                                  height: 2,
-                                  width: 15,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.secondaryGold.withOpacity(0.5),
-                                    borderRadius: BorderRadius.circular(2),
+                          if (isLandscape) ...[
+                            Container(
+                              height: 30,
+                              width: 2,
+                              decoration: BoxDecoration(
+                                color: AppColors.secondaryGold.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ] else
+                            isWatch
+                                ? const SizedBox.shrink()
+                                : Container(
+                                    height: 2,
+                                    width: 15,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.secondaryGold.withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
                                   ),
-                                ),
-                        Text(
-                          hijriDate,
-                          style: GoogleFonts.cairo(
-                            fontSize: isLandscape ? 30 : 16,
-                            color: context.secondaryText,
-                            fontWeight: FontWeight.w500,
+                          Text(
+                            hijriDate,
+                            style: GoogleFonts.cairo(
+                              fontSize: isLandscape ? 30 : 16,
+                              color: context.secondaryText,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

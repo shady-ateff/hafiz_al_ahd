@@ -12,7 +12,7 @@ import 'package:hafiz_al_ahd/core/theme/theme_helper.dart';
 import 'package:hafiz_al_ahd/features/settings/domain/usecases/get_iqama_delays_usecase.dart';
 import 'package:shimmer/shimmer.dart';
 
-class PrayerTimesGrid extends StatelessWidget {
+class PrayerTimesGrid extends StatefulWidget {
   final int crossAxisCount;
   final bool isScrollable;
   final bool forceVerticalCardLayout;
@@ -27,6 +27,28 @@ class PrayerTimesGrid extends StatelessWidget {
   });
 
   @override
+  State<PrayerTimesGrid> createState() => _PrayerTimesGridState();
+}
+
+class _PrayerTimesGridState extends State<PrayerTimesGrid> {
+  late Future<Map<String, int>> _iqamaDelaysFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _iqamaDelaysFuture = GetIqamaDelaysUseCase.getSharedFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant PrayerTimesGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      GetIqamaDelaysUseCase.invalidateSharedCache();
+      _iqamaDelaysFuture = GetIqamaDelaysUseCase.getSharedFuture();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<PrayerTimesCubit, PrayerTimesStates>(
       builder: (context, state) {
@@ -35,12 +57,12 @@ class PrayerTimesGrid extends StatelessWidget {
         }
 
         final prayers = _getPrayersList(state.prayerTimes);
-        int rowCount = (prayers.length / crossAxisCount).ceil();
+        int rowCount = (prayers.length / widget.crossAxisCount).ceil();
 
         // نحتاج لجلب الإعدادات المحفوظة من الـ SharedPreferences لعرض أوقات الإقامة الدقيقة
-        // بنستخدم FutureBuilder عشان نقرأ الإعدادات لأنها Future
+        // الـ Future مُخزن في initState لمنع إعادة استدعاء build() للـ SharedPreferences
         return FutureBuilder<Map<String, int>>(
-          future: GetIqamaDelaysUseCase().execute(),
+          future: _iqamaDelaysFuture,
           builder: (context, snapshot) {
             // أثناء تحميل الإعدادات، نستخدم الـ defaults مؤقتاً
             final iqamaDelays =
@@ -71,18 +93,18 @@ class PrayerTimesGrid extends StatelessWidget {
                   iqamaDelays: iqamaDelays,
                 );
 
-                if (isScrollable) {
+                if (widget.isScrollable) {
                   return Column(
                     children: List.generate(rowCount, (rowIndex) {
                       return Row(
-                        children: List.generate(crossAxisCount, (colIndex) {
+                        children: List.generate(widget.crossAxisCount, (colIndex) {
                           int itemIndex =
-                              (rowIndex * crossAxisCount) + colIndex;
+                              (rowIndex * widget.crossAxisCount) + colIndex;
                           if (itemIndex < prayers.length) {
                             return Expanded(
                               child: _buildFlexCard(
                                 data: prayers[itemIndex],
-                                isWideLayout: crossAxisCount == 1,
+                                isWideLayout: widget.crossAxisCount == 1,
                                 nextPrayer: nextPrayer, // 👈 بنبعت الأوبجكت كله
                               ),
                             );
@@ -100,17 +122,17 @@ class PrayerTimesGrid extends StatelessWidget {
                   children: List.generate(rowCount, (rowIndex) {
                     return Expanded(
                       child: Row(
-                        children: List.generate(crossAxisCount, (colIndex) {
+                        children: List.generate(widget.crossAxisCount, (colIndex) {
                           int itemIndex =
-                              (rowIndex * crossAxisCount) + colIndex;
+                              (rowIndex * widget.crossAxisCount) + colIndex;
 
                           if (itemIndex < prayers.length) {
                             return Expanded(
                               child: _buildFlexCard(
                                 data: prayers[itemIndex],
-                                isWideLayout: forceVerticalCardLayout
-                                    ? !forceVerticalCardLayout
-                                    : crossAxisCount == 1,
+                                isWideLayout: widget.forceVerticalCardLayout
+                                    ? !widget.forceVerticalCardLayout
+                                    : widget.crossAxisCount == 1,
                                 nextPrayer: nextPrayer, // 👈 بنبعت الأوبجكت كله
                               ),
                             );
@@ -150,7 +172,7 @@ class PrayerTimesGrid extends StatelessWidget {
           ? nextPrayer.isIqama
           : false, // 👈 جبناها من المصدر الصح
       remaining: null,
-      isActive: isActive,
+      isActive: widget.isActive,
     );
   }
 
@@ -170,7 +192,7 @@ class PrayerTimesGrid extends StatelessWidget {
   }
 
   Widget _buildShimmerGrid(BuildContext context) {
-    int rowCount = (6 / crossAxisCount).ceil();
+    int rowCount = (6 / widget.crossAxisCount).ceil();
 
     Widget shimmerCard(bool isWide) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -247,16 +269,16 @@ class PrayerTimesGrid extends StatelessWidget {
       );
     }
 
-    if (isScrollable) {
+    if (widget.isScrollable) {
       return Column(
         children: List.generate(rowCount, (rowIndex) {
           return SizedBox(
             height: 110, // Approximate height of the prayer card
             child: Row(
-              children: List.generate(crossAxisCount, (colIndex) {
-                int itemIndex = (rowIndex * crossAxisCount) + colIndex;
+              children: List.generate(widget.crossAxisCount, (colIndex) {
+                int itemIndex = (rowIndex * widget.crossAxisCount) + colIndex;
                 if (itemIndex < 6) {
-                  return Expanded(child: shimmerCard(crossAxisCount == 1));
+                  return Expanded(child: shimmerCard(widget.crossAxisCount == 1));
                 } else {
                   return const Spacer();
                 }
@@ -272,11 +294,15 @@ class PrayerTimesGrid extends StatelessWidget {
       children: List.generate(rowCount, (rowIndex) {
         return Expanded(
           child: Row(
-            children: List.generate(crossAxisCount, (colIndex) {
-              int itemIndex = (rowIndex * crossAxisCount) + colIndex;
+            children: List.generate(widget.crossAxisCount, (colIndex) {
+              int itemIndex = (rowIndex * widget.crossAxisCount) + colIndex;
               if (itemIndex < 6) {
                 return Expanded(
-                  child: shimmerCard(forceVerticalCardLayout ? !forceVerticalCardLayout : crossAxisCount == 1),
+                  child: shimmerCard(
+                    widget.forceVerticalCardLayout
+                        ? !widget.forceVerticalCardLayout
+                        : widget.crossAxisCount == 1,
+                  ),
                 );
               } else {
                 return const Spacer();

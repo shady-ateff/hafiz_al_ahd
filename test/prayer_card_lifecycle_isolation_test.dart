@@ -5,13 +5,15 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
 import 'package:hafiz_al_ahd/core/theme/cubit/theme_cubit.dart';
-import 'package:hafiz_al_ahd/main.dart' show routeObserver;
+import 'package:hafiz_al_ahd/app/app_navigator.dart' show routeObserver;
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_states.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/time_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/prayer_card_widget.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/time_date_section.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/screens/home_screen.dart';
+import 'package:hafiz_al_ahd/features/notifications/presentation/cubit/prayer_alarm_settings_cubit.dart';
+import 'package:hafiz_al_ahd/features/notifications/presentation/cubit/prayer_alarm_settings_state.dart';
 
 class TestTimeCubit extends Cubit<DateTime> implements TimeCubit {
   TestTimeCubit(super.initialState);
@@ -24,6 +26,14 @@ class TestTimeCubit extends Cubit<DateTime> implements TimeCubit {
 
 class TestPrayerTimesCubit extends Cubit<PrayerTimesStates> implements PrayerTimesCubit {
   TestPrayerTimesCubit() : super(PrayerTimesInitial());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class TestPrayerAlarmSettingsCubit extends Cubit<PrayerAlarmSettingsState>
+    implements PrayerAlarmSettingsCubit {
+  TestPrayerAlarmSettingsCubit() : super(const PrayerAlarmSettingsState());
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -44,6 +54,9 @@ Widget createTestWidget({
       ),
       BlocProvider<PrayerTimesCubit>.value(
         value: prayerTimesCubit ?? TestPrayerTimesCubit(),
+      ),
+      BlocProvider<PrayerAlarmSettingsCubit>.value(
+        value: TestPrayerAlarmSettingsCubit(),
       ),
     ],
     child: MaterialApp(
@@ -97,11 +110,11 @@ void main() {
       // Pump 200ms to advance animation
       await tester.pump(const Duration(milliseconds: 200));
 
-      // AnimatedContainer and AnimatedBuilder inside PrayerCard should be active
+      // AnimatedContainer and GPU-composited FadeTransition glow inside PrayerCard should be active
       expect(
         find.descendant(
           of: find.byType(PrayerCard),
-          matching: find.byType(AnimatedBuilder),
+          matching: find.byType(FadeTransition),
         ),
         findsOneWidget,
       );
@@ -390,6 +403,7 @@ void main() {
 
       // Verify cubit is initialized
       expect(cubit.state, isNotNull);
+      expect(dayChangeCalls, 0);
 
       // Close cubit safely
       await cubit.close();

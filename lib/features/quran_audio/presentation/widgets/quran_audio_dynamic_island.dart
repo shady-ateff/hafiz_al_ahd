@@ -43,6 +43,7 @@ class QuranAudioDynamicIsland extends StatefulWidget {
 class _QuranAudioDynamicIslandState extends State<QuranAudioDynamicIsland>
     with SingleTickerProviderStateMixin {
   bool _isExpanded = false;
+  bool _didSyncInitialWave = false;
   late AnimationController _waveController;
 
   @override
@@ -51,7 +52,34 @@ class _QuranAudioDynamicIslandState extends State<QuranAudioDynamicIsland>
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    );
+  }
+
+  void _syncWaveAnimation({
+    required bool isPlaying,
+    required bool isFullScreen,
+  }) {
+    final bool shouldAnimate = isPlaying && !isFullScreen;
+    if (shouldAnimate) {
+      if (!_waveController.isAnimating) {
+        _waveController.repeat(reverse: true);
+      }
+    } else if (_waveController.isAnimating) {
+      _waveController.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didSyncInitialWave) {
+      _didSyncInitialWave = true;
+      final isPlaying = context.read<QuranAudioCubit>().state.isPlaying;
+      _syncWaveAnimation(
+        isPlaying: isPlaying,
+        isFullScreen: widget.isFullScreen,
+      );
+    }
   }
 
   @override
@@ -59,6 +87,13 @@ class _QuranAudioDynamicIslandState extends State<QuranAudioDynamicIsland>
     super.didUpdateWidget(oldWidget);
     if (widget.isFullScreen && _isExpanded) {
       setState(() => _isExpanded = false);
+    }
+    if (oldWidget.isFullScreen != widget.isFullScreen) {
+      final isPlaying = context.read<QuranAudioCubit>().state.isPlaying;
+      _syncWaveAnimation(
+        isPlaying: isPlaying,
+        isFullScreen: widget.isFullScreen,
+      );
     }
   }
 
@@ -86,7 +121,15 @@ class _QuranAudioDynamicIslandState extends State<QuranAudioDynamicIsland>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<QuranAudioCubit, QuranAudioState>(
+    return BlocConsumer<QuranAudioCubit, QuranAudioState>(
+      listenWhen: (previous, current) =>
+          previous.isPlaying != current.isPlaying,
+      listener: (context, state) {
+        _syncWaveAnimation(
+          isPlaying: state.isPlaying,
+          isFullScreen: widget.isFullScreen,
+        );
+      },
       builder: (context, state) {
         final cubit = context.read<QuranAudioCubit>();
         final isAudioActive =
@@ -694,21 +737,23 @@ class _QuranAudioDynamicIslandState extends State<QuranAudioDynamicIsland>
 
   // Soundwave Equalizer Animation Bars
   Widget _buildSoundwave(bool isPlaying) {
-    return AnimatedBuilder(
-      animation: _waveController,
-      builder: (context, child) {
-        final val = _waveController.value;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildBar(14 * (0.4 + 0.6 * val)),
-            const SizedBox(width: 2.5),
-            _buildBar(18 * (0.8 - 0.5 * (val - 0.5).abs())),
-            const SizedBox(width: 2.5),
-            _buildBar(16 * (0.3 + 0.7 * (1.0 - val))),
-          ],
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _waveController,
+        builder: (context, child) {
+          final val = _waveController.value;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildBar(14 * (0.4 + 0.6 * val)),
+              const SizedBox(width: 2.5),
+              _buildBar(18 * (0.8 - 0.5 * (val - 0.5).abs())),
+              const SizedBox(width: 2.5),
+              _buildBar(16 * (0.3 + 0.7 * (1.0 - val))),
+            ],
+          );
+        },
+      ),
     );
   }
 
