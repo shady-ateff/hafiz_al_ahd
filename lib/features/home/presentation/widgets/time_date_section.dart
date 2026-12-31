@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,7 +8,7 @@ import 'package:hafiz_al_ahd/core/utils/app_colors.dart';
 import 'package:hafiz_al_ahd/core/widgets/gradient_text.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/time_cubit.dart';
 import 'package:hijri/hijri_calendar.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:hafiz_al_ahd/core/theme/cubit/theme_cubit.dart'; // 👈 استدعاء حالة الثيم
 
 class TimeDateSection extends StatelessWidget {
@@ -97,7 +99,6 @@ class TimeDateSection extends StatelessWidget {
                               gradient: AppColors.silverGradient,
                               style: Theme.of(context).textTheme.displayLarge?.copyWith(
                                     fontSize: isLandscape ? 60 : 35,
-                                    color: Colors.white,
                                     fontFamily: 'Thuluth',
                                   ),
                             )
@@ -183,48 +184,150 @@ class ClockSectionBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      shaderCallback: (bounds) => AppColors.goldenGradient.createShader(bounds),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              width: 80 * scale,
-              child: Text(
-                seconds,
-                style: TextStyle(
-                  fontSize: 50 * scale,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
+    final TextDirection textDirection =
+        Directionality.maybeOf(context) ?? TextDirection.rtl;
+    final TextScaler textScaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    final TextStyle inheritedStyle = DefaultTextStyle.of(context).style;
+
+    final TextStyle secondsBaseStyle = TextStyle(
+      fontSize: 50 * scale,
+      fontWeight: FontWeight.w900,
+    );
+    final TextStyle timeBaseStyle = GoogleFonts.tajawal().copyWith(
+      fontSize: 200 * scale,
+      fontWeight: FontWeight.bold,
+    );
+    final TextStyle amPmBaseStyle = TextStyle(
+      fontSize: 50 * scale,
+      fontWeight: FontWeight.bold,
+    );
+
+    final double secondsBoxWidth = 80 * scale;
+    const double spacing = 8.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final TextPainter secondsPainter = TextPainter(
+          text: TextSpan(
+            text: seconds,
+            style: inheritedStyle.merge(secondsBaseStyle),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout(minWidth: secondsBoxWidth, maxWidth: secondsBoxWidth);
+
+        final TextPainter timePainter = TextPainter(
+          text: TextSpan(
+            text: time,
+            style: inheritedStyle.merge(timeBaseStyle),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout();
+
+        final TextPainter amPmPainter = TextPainter(
+          text: TextSpan(
+            text: amPm,
+            style: inheritedStyle.merge(amPmBaseStyle),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout();
+
+        final double secondsBaseline =
+            secondsPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+        final double timeBaseline =
+            timePainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+        final double amPmBaseline =
+            amPmPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+
+        final double maxAscent = math.max(
+          secondsBaseline,
+          math.max(timeBaseline, amPmBaseline),
+        );
+        final double maxDescent = math.max(
+          secondsPainter.height - secondsBaseline,
+          math.max(
+            timePainter.height - timeBaseline,
+            amPmPainter.height - amPmBaseline,
+          ),
+        );
+
+        final double childrenWidth =
+            secondsBoxWidth + spacing + timePainter.width + spacing + amPmPainter.width;
+        final double rowWidth = math.max(
+          1.0,
+          constraints.hasBoundedWidth ? constraints.maxWidth : childrenWidth,
+        );
+        final double intrinsicHeight = maxAscent + maxDescent;
+        final double rowHeight = math.max(
+          1.0,
+          constraints.hasBoundedHeight
+              ? constraints.constrainHeight(intrinsicHeight)
+              : intrinsicHeight,
+        );
+        final double startX = constraints.hasBoundedWidth
+            ? math.max(0.0, (constraints.maxWidth - childrenWidth) / 2.0)
+            : 0.0;
+
+        final bool isRtl = textDirection == TextDirection.rtl;
+        final double secondsX = isRtl
+            ? startX + amPmPainter.width + spacing + timePainter.width + spacing
+            : startX;
+        final double timeX = isRtl
+            ? startX + amPmPainter.width + spacing
+            : startX + secondsBoxWidth + spacing;
+        final double amPmX = isRtl
+            ? startX
+            : startX + secondsBoxWidth + spacing + timePainter.width + spacing;
+
+        final double secondsY = maxAscent - secondsBaseline;
+        final double timeY = maxAscent - timeBaseline;
+        final double amPmY = maxAscent - amPmBaseline;
+
+        Paint shaderPaintForOffset(double dx, double dy) {
+          return Paint()
+            ..shader = AppColors.goldenGradient.createShader(
+              Rect.fromLTWH(-dx, -dy, rowWidth, rowHeight),
+            );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: secondsBoxWidth,
+                child: Text(
+                  seconds,
+                  style: secondsBaseStyle.copyWith(
+                    foreground: shaderPaintForOffset(secondsX, secondsY),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            time,
-            style: GoogleFonts.tajawal().copyWith(
-              fontSize: 200 * scale,
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+            const SizedBox(width: spacing),
+            Text(
+              time,
+              style: timeBaseStyle.copyWith(
+                foreground: shaderPaintForOffset(timeX, timeY),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            amPm,
-            style: TextStyle(
-              fontSize: 50 * scale,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+            const SizedBox(width: spacing),
+            Text(
+              amPm,
+              style: amPmBaseStyle.copyWith(
+                foreground: shaderPaintForOffset(amPmX, amPmY),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
