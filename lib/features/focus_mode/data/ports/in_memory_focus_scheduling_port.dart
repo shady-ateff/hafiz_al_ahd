@@ -6,12 +6,18 @@ class ScheduledAlarmEntry {
   final DateTime triggerAt;
   final String wardTitle;
   final FocusWardType wardType;
+  final int? hour;
+  final int? minute;
+  final List<int>? daysOfWeek;
 
   ScheduledAlarmEntry({
     required this.scheduleId,
     required this.triggerAt,
     required this.wardTitle,
     required this.wardType,
+    this.hour,
+    this.minute,
+    this.daysOfWeek,
   });
 }
 
@@ -19,6 +25,7 @@ class ScheduledAlarmEntry {
 class InMemoryFocusSchedulingPort implements FocusSchedulingPort {
   final Map<String, ScheduledAlarmEntry> scheduledAlarms = {};
   bool canScheduleExact = true;
+  bool masterEnabled = true;
   int requestPermissionCallCount = 0;
 
   @override
@@ -27,13 +34,25 @@ class InMemoryFocusSchedulingPort implements FocusSchedulingPort {
     required DateTime triggerAt,
     required String wardTitle,
     required FocusWardType wardType,
+    int? hour,
+    int? minute,
+    List<int>? daysOfWeek,
   }) async {
     scheduledAlarms[scheduleId] = ScheduledAlarmEntry(
       scheduleId: scheduleId,
       triggerAt: triggerAt,
       wardTitle: wardTitle,
       wardType: wardType,
+      hour: hour,
+      minute: minute,
+      daysOfWeek: daysOfWeek,
     );
+    return true;
+  }
+
+  @override
+  Future<bool> setMasterEnabled(bool enabled) async {
+    masterEnabled = enabled;
     return true;
   }
 

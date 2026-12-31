@@ -11,6 +11,7 @@ import '../../domain/ports/quran_reading_completion_port.dart';
 class QuranFocusDwellTracker {
   final QuranReadingCompletionPort _port;
   final Duration minimumDwellThreshold;
+  final DateTime Function() _now;
 
   int? _currentPage;
   DateTime? _pageStartTime;
@@ -19,27 +20,58 @@ class QuranFocusDwellTracker {
 
   QuranFocusDwellTracker({
     QuranReadingCompletionPort? port,
-    this.minimumDwellThreshold = Duration.zero,
+    this.minimumDwellThreshold = const Duration(seconds: 20),
+    DateTime Function()? now,
   })  : _port = port ?? (sl.isRegistered<QuranReadingCompletionPort>() ? sl<QuranReadingCompletionPort>() : _NoOpQuranPort()),
+        _now = now ?? DateTime.now,
         _isAppActive = true;
 
   int? get currentPage => _currentPage;
   bool get isAppActive => _isAppActive;
 
+  void _scheduleDwellTimer([Duration? overrideDelay]) {
+    _dwellTimer?.cancel();
+    if (!_isAppActive || _currentPage == null || _pageStartTime == null) {
+      return;
+    }
+    final delay = overrideDelay ??
+        (minimumDwellThreshold > Duration.zero
+            ? minimumDwellThreshold
+            : const Duration(milliseconds: 300));
+    _dwellTimer = Timer(delay, _onDwellTimerFired);
+  }
+
+  void _onDwellTimerFired() {
+    if (_currentPage == null || _pageStartTime == null || !_isAppActive) {
+      return;
+    }
+    final elapsed = _now().difference(_pageStartTime!);
+    if (elapsed < minimumDwellThreshold) {
+      final remaining = minimumDwellThreshold - elapsed;
+      _scheduleDwellTimer(
+        remaining > Duration.zero ? remaining : const Duration(milliseconds: 1),
+      );
+      return;
+    }
+    _flushCurrentPageDwell();
+  }
+
   /// Called whenever a Quran page becomes visible (initial load, swipe, jump).
   void onPageBecameVisible(int pageNumber) {
+    if (_currentPage == pageNumber &&
+        _pageStartTime != null &&
+        _isAppActive &&
+        (_dwellTimer?.isActive ?? false)) {
+      return;
+    }
     _flushCurrentPageDwell();
     _currentPage = pageNumber;
-    _pageStartTime = _isAppActive ? DateTime.now() : null;
+    _pageStartTime = _isAppActive ? _now() : null;
 
-    _dwellTimer?.cancel();
     if (_isAppActive) {
-      final delay = minimumDwellThreshold > Duration.zero
-          ? minimumDwellThreshold
-          : const Duration(milliseconds: 300);
-      _dwellTimer = Timer(delay, () {
-        _flushCurrentPageDwell();
-      });
+      _scheduleDwellTimer();
+    } else {
+      _dwellTimer?.cancel();
     }
   }
 
@@ -48,13 +80,8 @@ class QuranFocusDwellTracker {
     if (state == AppLifecycleState.resumed) {
       _isAppActive = true;
       if (_currentPage != null) {
-        _pageStartTime = DateTime.now();
-        final delay = minimumDwellThreshold > Duration.zero
-            ? minimumDwellThreshold
-            : const Duration(milliseconds: 300);
-        _dwellTimer = Timer(delay, () {
-          _flushCurrentPageDwell();
-        });
+        _pageStartTime = _now();
+        _scheduleDwellTimer();
       }
     } else {
       _dwellTimer?.cancel();
@@ -80,15 +107,13 @@ class QuranFocusDwellTracker {
       return;
     }
 
-    final duration = DateTime.now().difference(_pageStartTime!);
+    final duration = _now().difference(_pageStartTime!);
     if (duration >= minimumDwellThreshold) {
       _port.recordPageDwell(
         pageNumber: _currentPage!,
-        timeSpent: duration >= const Duration(seconds: 20)
-            ? duration
-            : const Duration(seconds: 20),
+        timeSpent: duration,
       );
-      _pageStartTime = DateTime.now();
+      _pageStartTime = _now();
     }
   }
 }

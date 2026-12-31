@@ -577,6 +577,7 @@ Future<void> init() async {
     () => FocusSessionRecoveryManager(
       repository: sl<FocusSessionRepository>(),
       enforcementPort: sl<FocusEnforcementPort>(),
+      prefs: sl<SharedPreferences>(),
     ),
   );
 

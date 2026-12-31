@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:hafiz_al_ahd/main.dart' show routeObserver;
+import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_states.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/widgets/manual_location_dialog.dart';
@@ -154,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen>
           child: LayoutBuilder(
             builder: (context, constraints) {
               Widget content;
-              bool isLandscape = constraints.maxWidth > 600;
+              // bool isLandscape = constraints.maxWidth > 600;
 
               if (constraints.maxWidth <= 300) {
                 content = _buildWatchLayout();

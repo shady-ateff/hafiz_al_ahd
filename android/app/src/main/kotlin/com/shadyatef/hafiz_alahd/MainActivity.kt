@@ -12,6 +12,7 @@ import android.view.Display
 import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.shadyatef.hafiz_alahd.focus_poc.FocusPoCChannelHandler
+import com.shadyatef.hafiz_alahd.focus_poc.FocusPoCService
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -66,9 +67,14 @@ class MainActivity : AudioServiceActivity() {
 
     private fun handleFocusWardIntent(intent: Intent?) {
         val wardTarget = intent?.getStringExtra("focus_ward_target")
+        val wardType = intent?.getStringExtra(FocusPoCService.EXTRA_WARD_TYPE)
         if (!wardTarget.isNullOrBlank()) {
-            FocusPoCChannelHandler.pendingWardIntent = wardTarget
-            FocusPoCChannelHandler.notifyEvent("onNavigateToWard", mapOf("wardTitle" to wardTarget))
+            FocusPoCChannelHandler.setPendingWardTarget(wardTarget, wardType)
+            val eventData = mutableMapOf<String, Any>("wardTitle" to wardTarget)
+            if (!wardType.isNullOrBlank()) {
+                eventData["wardType"] = wardType
+            }
+            FocusPoCChannelHandler.notifyEvent("onNavigateToWard", eventData)
         }
     }
 
@@ -232,7 +238,7 @@ class MainActivity : AudioServiceActivity() {
     private fun scheduleNativeAlarm(triggerTimeMillis: Long, args: Map<String, Any>) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, PrayerUpdateReceiver::class.java).apply {
-            val notifId = args["notification_id"] as? Int ?: 888
+            val notifId = args["notification_id"] as? Int ?: 8888
             putExtra("notification_id", notifId)
             putExtra("notification_title", args["notification_title"] as? String)
             putExtra("notification_body", args["notification_body"] as? String)

@@ -6,8 +6,9 @@ import 'dart:io';
 import 'package:alarm/alarm.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:hafiz_al_ahd/features/notifications/domain/entities/calendar_alarm_id_contract.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/entities/schedule_operation_result.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/repos/base_notification_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -151,6 +152,13 @@ class ParsedPayload {
 }
 
 class NotificationRepositoryImpl implements BaseNotificationRepository {
+  static const String stickyCountdownChannelId = 'sticky_countdown_channel_v1';
+  static const String stickyCountdownChannelName = 'العد التنازلي للصلاة';
+  static const String stickyCountdownChannelDescription =
+      'يعرض الوقت المتبقي للصلاة القادمة';
+  static const int stickyCountdownNotificationId =
+      CalendarAlarmIdContract.reservedForegroundServiceId;
+
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin;
   final SharedPreferences? _injectedPrefs;
 
@@ -179,7 +187,9 @@ class NotificationRepositoryImpl implements BaseNotificationRepository {
 
   @override
   Future<void> initialize() async {
-    tz.initializeTimeZones();
+    if (tz.timeZoneDatabase.locations.isEmpty) {
+      tz.initializeTimeZones();
+    }
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@drawable/ic_stat_icon');
@@ -210,6 +220,27 @@ class NotificationRepositoryImpl implements BaseNotificationRepository {
       onDidReceiveNotificationResponse: onDidReceiveNotificationResponse,
       onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final AndroidFlutterLocalNotificationsPlugin? androidImplementation =
+          flutterLocalNotificationsPlugin
+              .resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin>();
+
+      const AndroidNotificationChannel stickyCountdownChannel =
+          AndroidNotificationChannel(
+        stickyCountdownChannelId,
+        stickyCountdownChannelName,
+        description: stickyCountdownChannelDescription,
+        importance: Importance.low,
+        playSound: false,
+        enableVibration: false,
+        showBadge: false,
+      );
+
+      await androidImplementation
+          ?.createNotificationChannel(stickyCountdownChannel);
+    }
   }
 
   @override
@@ -409,14 +440,72 @@ class NotificationRepositoryImpl implements BaseNotificationRepository {
     required String body,
     required DateTime nextPrayerTime,
   }) async {
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
       return;
     }
-    FlutterBackgroundService().invoke('updatePrayerNotification', {
-      'title': title,
-      'body': body,
-      'nextPrayerTimeMs': nextPrayerTime.millisecondsSinceEpoch,
-    });
+
+    final p = await _prefs;
+    final isStickyEnabled = p.getBool('sticky_notification_enabled') ?? true;
+    if (!isStickyEnabled) {
+      try {
+        await flutterLocalNotificationsPlugin.cancel(
+          id: stickyCountdownNotificationId,
+        );
+      } catch (e) {
+        log(
+          '⚠️ [showStickyNotification] Failed to cancel disabled notification #$stickyCountdownNotificationId: $e',
+        );
+      }
+      return;
+    }
+
+    try {
+      await flutterLocalNotificationsPlugin.cancel(
+        id: CalendarAlarmIdContract.reservedHomeWidgetId,
+      );
+    } catch (e) {
+      log(
+        '⚠️ [showStickyNotification] Failed to cancel legacy notification #${CalendarAlarmIdContract.reservedHomeWidgetId}: $e',
+      );
+    }
+
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+      stickyCountdownChannelId,
+      stickyCountdownChannelName,
+      channelDescription: stickyCountdownChannelDescription,
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      autoCancel: false,
+      onlyAlertOnce: true,
+      playSound: false,
+      enableVibration: false,
+      showWhen: true,
+      when: nextPrayerTime.millisecondsSinceEpoch,
+      usesChronometer: true,
+      chronometerCountDown: true,
+      visibility: NotificationVisibility.public,
+    );
+
+    const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
+      presentAlert: false,
+      presentBadge: false,
+      presentSound: false,
+    );
+
+    await flutterLocalNotificationsPlugin.show(
+      id: stickyCountdownNotificationId,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      ),
+      payload: 'sticky',
+    );
   }
 
   @override

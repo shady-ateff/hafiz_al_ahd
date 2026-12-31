@@ -17,6 +17,7 @@ object ExemptionRegistry {
     private const val TAG = "ExemptionRegistry"
     private const val PREFS_NAME = "focus_native_exemptions_prefs"
     private const val KEY_EXEMPT_PACKAGES = "exempt_packages_json"
+    private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
 
     private val exemptPackages = ConcurrentHashMap.newKeySet<String>()
 
@@ -39,8 +40,8 @@ object ExemptionRegistry {
     fun isPackageExempt(context: Context, packageName: String?): Boolean {
         if (packageName.isNullOrBlank()) return true
 
-        // Our app is always exempt
-        if (packageName == context.packageName) return true
+        // Our app and SystemUI are always exempt
+        if (packageName == context.packageName || packageName == SYSTEM_UI_PACKAGE) return true
 
         // Known emergency packages are always exempt
         if (KNOWN_EMERGENCY_PACKAGES.contains(packageName)) return true
@@ -74,6 +75,7 @@ object ExemptionRegistry {
     fun getSystemCriticalPackages(context: Context): List<String> {
         val criticals = mutableSetOf<String>()
         criticals.add(context.packageName)
+        criticals.add(SYSTEM_UI_PACKAGE)
         criticals.addAll(KNOWN_EMERGENCY_PACKAGES)
 
         getDefaultDialerPackage(context)?.let { criticals.add(it) }
@@ -84,6 +86,7 @@ object ExemptionRegistry {
 
     private fun ensureSystemCriticals(context: Context) {
         exemptPackages.add(context.packageName)
+        exemptPackages.add(SYSTEM_UI_PACKAGE)
         exemptPackages.addAll(KNOWN_EMERGENCY_PACKAGES)
         getDefaultDialerPackage(context)?.let { exemptPackages.add(it) }
         getDefaultLauncherPackage(context)?.let { exemptPackages.add(it) }
@@ -102,19 +105,33 @@ object ExemptionRegistry {
         }
     }
 
-    private fun getDefaultLauncherPackage(context: Context): String? {
+    fun getDefaultLauncherPackage(context: Context): String? {
         return try {
             val intent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
             }
-            val resolveInfo = context.packageManager.resolveActivity(
-                intent,
-                PackageManager.MATCH_DEFAULT_ONLY
-            )
-            resolveInfo?.activityInfo?.packageName
+            val resolveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.resolveActivity(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.resolveActivity(
+                    intent,
+                    PackageManager.MATCH_DEFAULT_ONLY
+                )
+            }
+            resolveInfo?.activityInfo?.packageName?.takeIf {
+                it.isNotBlank() && it != "android"
+            }
         } catch (e: Exception) {
             null
         }
+    }
+
+    internal fun clearForTest() {
+        exemptPackages.clear()
     }
 
     private fun saveToPrefs(context: Context) {

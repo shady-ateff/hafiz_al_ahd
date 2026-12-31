@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:hafiz_al_ahd/features/focus_mode/presentation/services/focus_deep_link_manager.dart';
 
 /// Shown exactly once per cold-start process lifetime.
 /// Navigates [onDone] after the Lottie animation completes naturally.
@@ -14,10 +15,12 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _didCompleteNavigation = false;
 
   @override
   void initState() {
     super.initState();
+    FocusDeepLinkManager.markSplashActive();
     _controller = AnimationController(vsync: this);
     _controller.addStatusListener(_onStatus);
   }
@@ -29,7 +32,8 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _navigate() {
-    if (!mounted) return;
+    if (!mounted || _didCompleteNavigation) return;
+    _didCompleteNavigation = true;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (_, _, _) => widget.nextScreen,
@@ -40,12 +44,18 @@ class _SplashScreenState extends State<SplashScreen>
         transitionDuration: const Duration(milliseconds: 400),
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FocusDeepLinkManager.markHomeReady();
+    });
   }
 
   @override
   void dispose() {
     _controller.removeStatusListener(_onStatus);
     _controller.dispose();
+    if (!_didCompleteNavigation) {
+      FocusDeepLinkManager.clearSplashStateIfDisposedEarly();
+    }
     super.dispose();
   }
 

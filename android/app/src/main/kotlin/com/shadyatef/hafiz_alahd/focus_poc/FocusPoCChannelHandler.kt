@@ -26,8 +26,14 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
 
     companion object {
         var pendingWardIntent: String? = null
+        var pendingWardType: String? = null
         private var eventSink: EventChannel.EventSink? = null
         private val staticHandler = Handler(Looper.getMainLooper())
+
+        fun setPendingWardTarget(wardTitle: String?, wardType: String?) {
+            pendingWardIntent = wardTitle?.takeIf { it.isNotBlank() }
+            pendingWardType = wardType?.takeIf { it.isNotBlank() }
+        }
 
         fun notifyEvent(eventType: String, data: Map<String, Any>) {
             staticHandler.post {
@@ -149,7 +155,23 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
             "getPendingWardIntent" -> {
                 val target = pendingWardIntent
                 pendingWardIntent = null
+                pendingWardType = null
                 result.success(target)
+            }
+
+            "getPendingWardTarget" -> {
+                val title = pendingWardIntent
+                val type = pendingWardType
+                pendingWardIntent = null
+                pendingWardType = null
+                if (title.isNullOrBlank()) {
+                    result.success(null)
+                } else {
+                    result.success(mapOf(
+                        "wardTitle" to title,
+                        "wardType" to type
+                    ))
+                }
             }
 
             "getEnforcementStatus" -> {
@@ -171,19 +193,32 @@ class FocusPoCChannelHandler(private val context: Context) : MethodChannel.Metho
                     ?: (call.argument<Number>("triggerAtMillis")?.toLong() ?: 0L)
                 val wardTitle = call.argument<String>("wardTitle") ?: "ورد التركيز"
                 val wardType = call.argument<String>("wardType") ?: "morningAdhkar"
+                val hour = call.argument<Number>("hour")?.toInt()
+                val minute = call.argument<Number>("minute")?.toInt()
+                val rawDays = call.argument<List<*>>("daysOfWeek")
+                val daysOfWeek = rawDays?.mapNotNull { (it as? Number)?.toInt() }?.ifEmpty { null }
 
                 if (scheduleId.isEmpty() || triggerAtMillis <= 0L) {
                     result.error("INVALID_ARGS", "Missing scheduleId or triggerAtMillis", null)
                 } else {
                     val scheduled = FocusAlarmScheduler.scheduleExactAlarm(
-                        context,
-                        scheduleId,
-                        triggerAtMillis,
-                        wardTitle,
-                        wardType
+                        context = context,
+                        scheduleId = scheduleId,
+                        triggerAtMillis = triggerAtMillis,
+                        wardTitle = wardTitle,
+                        wardType = wardType,
+                        hour = hour,
+                        minute = minute,
+                        daysOfWeek = daysOfWeek,
                     )
                     result.success(scheduled)
                 }
+            }
+
+            "setMasterEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                FocusAlarmScheduler.setMasterEnabled(context, enabled)
+                result.success(true)
             }
 
             "cancelAlarm" -> {

@@ -28,7 +28,20 @@ class AdhanScreen extends StatefulWidget {
 class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
   Timer? _autoCloseTimer; // 👈 التايمر اللي هيقفل الشاشة بناءً على مدة الصوت
   Timer? _checkExternalStopTimer; // 👈 لمراقبة لو اليوزر قفل الأذان من الإشعار
+  AudioPlayer? _probePlayer;
   bool _isClosing = false; // لمنع تكرار الإغلاق
+
+  Future<void> _disposeProbePlayer() async {
+    final player = _probePlayer;
+    _probePlayer = null;
+    if (player == null) return;
+    try {
+      await player.stop();
+    } catch (_) {}
+    try {
+      await player.dispose();
+    } catch (_) {}
+  }
 
   void _closeScreen() async {
     if (_isClosing) return;
@@ -36,6 +49,7 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
       _isClosing = true;
       _autoCloseTimer?.cancel(); // تأمين إلغاء التايمر
       _checkExternalStopTimer?.cancel(); // تأمين إلغاء تايمر المراقبة
+      await _disposeProbePlayer();
 
       // 👈 إيقاف المنبه (الصوت) عن طريق باكيدج alarm
       if (widget.notificationId != null) {
@@ -53,6 +67,7 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
         }
       }
 
+      if (!mounted) return;
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       } else {
@@ -117,14 +132,20 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this); // 👈 إزالة المراقب
     _autoCloseTimer?.cancel();
     _checkExternalStopTimer?.cancel();
+    unawaited(_disposeProbePlayer());
     super.dispose();
   }
 
   String? prayerTitle;
 
-  /// إعداد التايمر ديناميكياً بقراءة طول الملف الصوتي الحقيقي (حل جذري)
+  /// إعداد التايمر ديناميكياً بقراءة طول الملف الصوتي دون التنافس على AudioFocus
   Future<void> _setupDynamicCloseTimer(String assetPath) async {
+    if (!mounted || _isClosing) return;
+    await _disposeProbePlayer();
+    if (!mounted || _isClosing) return;
+
     final player = AudioPlayer();
+    _probePlayer = player;
     try {
       String relativePath = assetPath;
       if (relativePath.startsWith('assets/')) {
@@ -132,11 +153,13 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
       }
 
       await player.setSource(AssetSource(relativePath));
-      
-      // محاولة سحب الطول مباشرة
+      if (!mounted || _isClosing) return;
+
+      // محاولة سحب الطول مباشرة بدون تشغيل فعلي لتفادي تداخل AudioFocus مع الأذان
       Duration? duration = await player.getDuration();
-      
-      // لو النظام مرجعش الطول فوراً، نستنى الـ Stream لمدة ثانيتين كحد أقصى عشان التطبيق ميهنجش
+      if (!mounted || _isClosing) return;
+
+      // لو النظام مرجعش الطول فوراً، نستنى الـ Stream لمدة ثانيتين كحد أقصى
       if (duration == null) {
         try {
           duration = await player.onDurationChanged.first.timeout(const Duration(seconds: 2));
@@ -144,18 +167,9 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
           log("⚠️ Timeout waiting for onDurationChanged");
         }
       }
+      if (!mounted || _isClosing) return;
 
-      // لو لسه مرجعش الطول (بعض أجهزة أندرويد بتحتاج تشغل الصوت الأول)، هنشغله صامت لحظة واحدة عشان يقراه
-      if (duration == null) {
-        log("⚠️ Forcing audio load to get dynamic duration...");
-        await player.setVolume(0.0);
-        await player.play(AssetSource(relativePath));
-        await Future.delayed(const Duration(milliseconds: 200));
-        duration = await player.getDuration();
-        await player.stop();
-      }
-
-      if (duration != null && duration.inSeconds > 0 && mounted) {
+      if (duration != null && duration.inSeconds > 0) {
         // إضافة 5 ثواني Margin لضمان انتهاء الصوت بالكامل
         final closeDuration = duration + const Duration(seconds: 5);
         _autoCloseTimer?.cancel();
@@ -168,13 +182,24 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
       }
     } catch (e) {
       log("❌ Error fetching dynamic audio duration: $e");
-      _setStaticFallbackTimer(assetPath);
+      if (mounted && !_isClosing) {
+        _setStaticFallbackTimer(assetPath);
+      }
     } finally {
-      await player.dispose();
+      if (identical(_probePlayer, player)) {
+        _probePlayer = null;
+      }
+      try {
+        await player.stop();
+      } catch (_) {}
+      try {
+        await player.dispose();
+      } catch (_) {}
     }
   }
 
   void _setStaticFallbackTimer(String assetPath) {
+    if (!mounted || _isClosing) return;
     int durationInSeconds = 215; 
     if (assetPath.contains('fajr_azan')) {
       durationInSeconds = 245; 
@@ -189,19 +214,21 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
   /// 👈 جلب بيانات المنبه الشغال حالياً (العنوان ومسار الصوت)
   Future<void> _fetchRingingAlarmData() async {
     await Future.delayed(const Duration(milliseconds: 500));
+    if (!mounted || _isClosing) return;
 
     // استخراج الـ ID الخاص بالمنبه اللي رن دلوقتي
     final id = widget.notificationId ?? _extractAlarmId();
     
     if (id != null) {
       final alarm = await Alarm.getAlarm(id);
+      if (!mounted || _isClosing) return;
       if (alarm != null) {
         // ضبط التايمر على مدة هذا الصوت بالظبط
-        _setupDynamicCloseTimer(
+        unawaited(_setupDynamicCloseTimer(
           alarm.assetAudioPath ?? 'assets/sounds/adhan.mp3',
-        );
+        ));
 
-        if (mounted && (prayerTitle == null || prayerTitle!.isEmpty)) {
+        if (mounted && !_isClosing && (prayerTitle == null || prayerTitle!.isEmpty)) {
           setState(() {
             prayerTitle = alarm.notificationSettings.title;
           });

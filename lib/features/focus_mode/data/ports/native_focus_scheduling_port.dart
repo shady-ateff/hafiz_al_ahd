@@ -18,16 +18,38 @@ class NativeFocusSchedulingPort implements FocusSchedulingPort {
     required DateTime triggerAt,
     required String wardTitle,
     required FocusWardType wardType,
+    int? hour,
+    int? minute,
+    List<int>? daysOfWeek,
   }) async {
     try {
-      final result = await channel.invokeMethod<bool>('scheduleAlarm', {
+      final args = <String, dynamic>{
         'scheduleId': scheduleId,
         'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
         'wardTitle': wardTitle,
         'wardType': wardType.name,
+        'hour': ?hour,
+        'minute': ?minute,
+        if (daysOfWeek != null && daysOfWeek.isNotEmpty)
+          'daysOfWeek': daysOfWeek,
+      };
+      final result = await channel.invokeMethod<bool>('scheduleAlarm', args);
+      return result ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setMasterEnabled(bool enabled) async {
+    try {
+      final result = await channel.invokeMethod<bool>('setMasterEnabled', {
+        'enabled': enabled,
       });
       return result ?? false;
     } on PlatformException {
+      return false;
+    } on MissingPluginException {
       return false;
     }
   }

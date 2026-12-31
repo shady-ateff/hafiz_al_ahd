@@ -7,6 +7,14 @@ class CheckIfSchedulingNeededUseCase {
   CheckIfSchedulingNeededUseCase({required this.pref});
 
   bool execute() {
+    // 0. فحص إشارة إعادة الجدولة الإجبارية من مستقبلات النظام (TIME_SET / TIMEZONE_CHANGED)
+    if (pref.getBool('adhan_needs_reschedule') == true) {
+      log(
+        "⚠️ [CheckIfSchedulingNeeded] تم رصد flag إعادة الجدولة (adhan_needs_reschedule=true). يجب إعادة الجدولة فوراً!",
+      );
+      return true;
+    }
+
     // 1. فحص تغير التوقيت الصيفي/الشتوي للجهاز فوراً
     final currentOffset = DateTime.now().timeZoneOffset.inMinutes;
     final lastKnownOffset = pref.getInt('last_known_timezone_offset_minutes');
@@ -21,14 +29,25 @@ class CheckIfSchedulingNeededUseCase {
     final String? scheduledUntilStr = pref.getString('scheduled_until_date');
 
     if (scheduledUntilStr != null) {
-      final DateTime scheduledUntil = DateTime.parse(scheduledUntilStr);
+      final DateTime? scheduledUntil = DateTime.tryParse(scheduledUntilStr);
+      if (scheduledUntil != null) {
+        final int daysRemaining = scheduledUntil.difference(DateTime.now()).inDays;
 
-      // لو لسة فاضل أكتر من يومين على آخر إشعار مجدول، نوقف ومحسبش حاجة!
-      if (scheduledUntil.difference(DateTime.now()).inDays > 2) {
-        log(
-          "✅ الإشعارات مجدولة مسبقاً حتى يوم $scheduledUntil. تخطي عملية الجدولة لتوفير المعالج.",
-        );
-        return false; // يعني مش محتاجين نجدول
+        // إذا كان الأفق المحفوظ يتجاوز 5 أيام (أثر قفزة زمنية للأمام ثم عودة للوقت الحقيقي)، نعيد الجدولة فوراً
+        if (daysRemaining > 5) {
+          log(
+            "⚠️ [CheckIfSchedulingNeeded] أفق الجدولة ($scheduledUntil) يتجاوز الحد الأقصى 5 أيام ($daysRemaining يوم). يجب إعادة الجدولة فوراً!",
+          );
+          return true;
+        }
+
+        // لو لسة فاضل أكتر من يومين على آخر إشعار مجدول، نوقف ومحسبش حاجة!
+        if (daysRemaining > 2) {
+          log(
+            "✅ الإشعارات مجدولة مسبقاً حتى يوم $scheduledUntil. تخطي عملية الجدولة لتوفير المعالج.",
+          );
+          return false; // يعني مش محتاجين نجدول
+        }
       }
     }
     log(

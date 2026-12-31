@@ -1039,7 +1039,7 @@ void main() {
         id: CalendarAlarmIdContract.reservedTestAlarmId,
         title: 'Test Alarm',
         body: 'Test Body',
-        scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+        scheduledTime: DateTime.now().add(const Duration(seconds: 8)),
         assetAudioPath: 'assets/sounds/adhan.mp3',
       );
 

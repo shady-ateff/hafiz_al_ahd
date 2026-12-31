@@ -147,9 +147,107 @@ void main() {
       await sub.cancel();
       tracker.dispose();
     });
+
+    testWidgets('Default threshold is 20s and rapid page 1 -> page 50 switch (<1s) emits 0 dwells', (tester) async {
+      final tracker = QuranFocusDwellTracker(
+        port: quranPort,
+        now: tester.binding.clock.now,
+      );
+      expect(tracker.minimumDwellThreshold, const Duration(seconds: 20));
+
+      final receivedEvents = <({int pageNumber, Duration timeSpent})>[];
+      final sub = quranPort.onPageRead.listen((event) {
+        receivedEvents.add((pageNumber: event.pageNumber, timeSpent: event.timeSpent));
+      });
+
+      tracker.onPageBecameVisible(1);
+      await tester.pump(const Duration(milliseconds: 500));
+      tracker.onPageBecameVisible(50);
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(receivedEvents, isEmpty);
+
+      tracker.dispose();
+      await tester.pump();
+      expect(receivedEvents, isEmpty);
+      sub.cancel();
+    });
+
+    testWidgets('Staying >= 20s emits genuine dwell with actual duration and zero fabrication', (tester) async {
+      final receivedEvents = <({int pageNumber, Duration timeSpent})>[];
+      final sub = quranPort.onPageRead.listen((event) {
+        receivedEvents.add((pageNumber: event.pageNumber, timeSpent: event.timeSpent));
+      });
+
+      // Default 20s threshold
+      final tracker20 = QuranFocusDwellTracker(
+        port: quranPort,
+        now: tester.binding.clock.now,
+      );
+      tracker20.onPageBecameVisible(50);
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(receivedEvents.length, 1);
+      expect(receivedEvents.single.pageNumber, 50);
+      expect(receivedEvents.single.timeSpent, const Duration(seconds: 20));
+      tracker20.dispose();
+
+      // Custom 5s threshold verifies duration is NOT clamped/fabricated to 20s
+      final receivedShortThreshold = <({int pageNumber, Duration timeSpent})>[];
+      final subShort = quranPort.onPageRead.listen((event) {
+        receivedShortThreshold.add((pageNumber: event.pageNumber, timeSpent: event.timeSpent));
+      });
+      final tracker5 = QuranFocusDwellTracker(
+        port: quranPort,
+        minimumDwellThreshold: const Duration(seconds: 5),
+        now: tester.binding.clock.now,
+      );
+      tracker5.onPageBecameVisible(12);
+      await tester.pump(const Duration(seconds: 5));
+      expect(receivedShortThreshold.length, 1);
+      expect(receivedShortThreshold.single.timeSpent, const Duration(seconds: 5));
+
+      tracker5.dispose();
+      sub.cancel();
+      subShort.cancel();
+    });
   });
 
   group('End-to-End Quran Goal Completion Integration', () {
+    testWidgets('Quick page 1 -> page 50 switch does not complete 2-page goal until 20s genuine dwell per page', (tester) async {
+      await coordinator.startSession(
+        sessionId: 'quran_2page_guard',
+        wardType: FocusWardType.quranReading,
+        quranGoal: QuranReadingGoal.pageCount(2),
+      );
+
+      final tracker = QuranFocusDwellTracker(
+        port: quranPort,
+        now: tester.binding.clock.now,
+      );
+
+      tracker.onPageBecameVisible(1);
+      await tester.pump(const Duration(milliseconds: 250));
+      tracker.onPageBecameVisible(50);
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(coordinator.state.status, FocusSessionStatus.active);
+      expect(enforcementPort.stopCalls, 0);
+
+      // Finish 20s on page 50 -> 1 of 2 pages completed
+      await tester.pump(const Duration(seconds: 15));
+      expect(coordinator.state.status, FocusSessionStatus.active);
+      expect(enforcementPort.stopCalls, 0);
+
+      // Turn to page 51 and stay 20s -> 2 of 2 pages completed
+      tracker.onPageBecameVisible(51);
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(coordinator.state.status, FocusSessionStatus.completed);
+      expect(enforcementPort.stopCalls, 1);
+      tracker.dispose();
+    });
+
     test('Dwell events satisfy target page count and dismantle native shield', () async {
       // Start a Quran reading session with a 2-page goal
       await coordinator.startSession(

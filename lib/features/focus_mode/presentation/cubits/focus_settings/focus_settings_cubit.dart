@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../../core/DI/service_locator.dart';
 import '../../../domain/entities/focus_schedule.dart';
+import '../../../domain/entities/focus_session_state.dart';
 import '../../../domain/entities/focus_ward_type.dart';
 import '../../../domain/entities/quran_reading_goal.dart';
 import '../../../domain/repositories/focus_app_exemption_repository.dart';
@@ -20,6 +22,7 @@ class FocusSettingsCubit extends Cubit<FocusSettingsState> {
   final FocusAppExemptionRepository appExemptionRepository;
   final FocusSessionRecoveryManager recoveryManager;
   final SharedPreferences? _prefs;
+  StreamSubscription<FocusSessionState>? _sessionSub;
 
   FocusSettingsCubit({
     required this.scheduleCoordinator,
@@ -29,7 +32,21 @@ class FocusSettingsCubit extends Cubit<FocusSettingsState> {
     required this.recoveryManager,
     SharedPreferences? prefs,
   })  : _prefs = prefs,
-        super(const FocusSettingsState());
+        super(const FocusSettingsState()) {
+    _sessionSub = sessionCoordinator.onStateChanged.listen((sessionState) {
+      if (isClosed) return;
+      emit(state.copyWith(
+        activeSession: sessionState.isEnforcing ? sessionState : null,
+        clearActiveSession: !sessionState.isEnforcing,
+      ));
+    });
+  }
+
+  @override
+  Future<void> close() async {
+    await _sessionSub?.cancel();
+    return super.close();
+  }
 
   Future<SharedPreferences> _getPrefs() async {
     if (_prefs != null) return _prefs;
@@ -46,7 +63,15 @@ class FocusSettingsCubit extends Cubit<FocusSettingsState> {
       final isMasterEnabled = p.getBool(kFocusModeMasterEnabledKey) ?? false;
 
       // 1. Reconcile active session and native service state
-      await recoveryManager.reconcileAndRecover();
+      final recovery = await recoveryManager.reconcileAndRecover();
+      if (recovery.session != null) {
+        if (sessionCoordinator.state != recovery.session) {
+          sessionCoordinator.restoreSession(
+            session: recovery.session!,
+            progress: recovery.progress,
+          );
+        }
+      }
       final activeSession = sessionCoordinator.state;
 
       // 2. Load schedules or seed defaults if fresh installation
@@ -80,6 +105,7 @@ class FocusSettingsCubit extends Cubit<FocusSettingsState> {
       await p.setBool(kFocusModeMasterEnabledKey, isEnabled);
       emit(state.copyWith(isFocusModeMasterEnabled: isEnabled));
 
+      await scheduleCoordinator.setMasterEnabled(isEnabled);
       if (!isEnabled) {
         await scheduleCoordinator.cancelAllSchedules();
         if (state.hasActiveSession) {

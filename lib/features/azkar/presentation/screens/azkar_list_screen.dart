@@ -16,7 +16,6 @@ import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_ward_type
 import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/ward_completion_event.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/ports/adhkar_completion_port.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_coordinator.dart';
-import 'package:hafiz_al_ahd/features/focus_mode_poc/data/focus_poc_channel.dart';
 
 class AzkarListScreen extends StatefulWidget {
   final String categoryTitle;
@@ -45,48 +44,61 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
     super.dispose();
   }
 
+  void _handleZikrCompleted() {
+    if (!mounted || widget.azkarList.isEmpty) return;
+    final cubit = context.read<AzkarTrackerCubit>();
+    int completedCount = 0;
+    for (final item in widget.azkarList) {
+      final target = item.count > 0 ? item.count : 1;
+      if (cubit.getZikrCount(item.text) >= target) {
+        completedCount++;
+      }
+    }
+    _checkCategoryCompletion(completedCount);
+  }
+
   void _checkCategoryCompletion(int completedCount) {
+    if (widget.azkarList.isEmpty) return;
     if (completedCount == widget.azkarList.length && !_isCategoryCompleted) {
       _isCategoryCompleted = true;
       context.read<GamificationCubit>().completeAzkarCategory(
         widget.categoryTitle,
       );
 
-      // Dispatch to domain completion port if registered (Clean Architecture)
-      if (sl.isRegistered<AdhkarCompletionPort>()) {
-        final FocusWardType activeWard = sl.isRegistered<FocusSessionCoordinator>() &&
-                sl<FocusSessionCoordinator>().state.isActive
-            ? sl<FocusSessionCoordinator>().state.wardType
-            : FocusWardType.custom;
+      final FocusWardType? matchedWard;
+      if (widget.categoryTitle.contains('صباح')) {
+        matchedWard = FocusWardType.morningAzkar;
+      } else if (widget.categoryTitle.contains('مساء')) {
+        matchedWard = FocusWardType.eveningAzkar;
+      } else {
+        matchedWard = null;
+      }
 
-        final FocusWardType wardType;
-        if (widget.categoryTitle.contains('صباح')) {
-          wardType = FocusWardType.morningAzkar;
-        } else if (widget.categoryTitle.contains('مساء')) {
-          wardType = FocusWardType.eveningAzkar;
-        } else if (widget.categoryTitle.contains('صلاة')) {
-          wardType = FocusWardType.postPrayerAzkar;
-        } else if (activeWard != FocusWardType.custom) {
-          wardType = activeWard;
-        } else {
-          wardType = FocusWardType.custom;
+      if (matchedWard != null) {
+        // Dispatch to domain completion port if registered (Clean Architecture)
+        if (sl.isRegistered<AdhkarCompletionPort>()) {
+          sl<AdhkarCompletionPort>().dispatchEvent(
+            AdhkarCompletionEvent.completed(
+              wardType: matchedWard,
+              categoryKey: matchedWard.categoryKey,
+              totalCount: widget.azkarList.length,
+            ),
+          );
         }
 
-        sl<AdhkarCompletionPort>().dispatchEvent(
-          AdhkarCompletionEvent.completed(
-            wardType: wardType,
-            categoryKey: wardType.categoryKey,
-            totalCount: widget.azkarList.length,
-          ),
-        );
+        if (sl.isRegistered<FocusSessionCoordinator>()) {
+          final state = sl<FocusSessionCoordinator>().state;
+          final bool matchesActiveWard =
+              (state.isActive || state.isSnoozed) &&
+                  ((matchedWard == FocusWardType.morningAzkar &&
+                          state.wardType == FocusWardType.morningAzkar) ||
+                      (matchedWard == FocusWardType.eveningAzkar &&
+                          state.wardType == FocusWardType.eveningAzkar));
+          if (matchesActiveWard) {
+            sl<FocusSessionCoordinator>().completeActiveSession();
+          }
+        }
       }
-
-      if (sl.isRegistered<FocusSessionCoordinator>() &&
-          sl<FocusSessionCoordinator>().state.isActive) {
-        sl<FocusSessionCoordinator>().completeActiveSession();
-      }
-
-      FocusPoCChannel.stopMonitoring();
 
       showCelebrationDialog(
         context,
@@ -116,10 +128,7 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
       }
     }
     
-    // Check completion without setState, just side effect if needed
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _checkCategoryCompletion(completedCount);
-    });
+    // Category completion is evaluated only when a zikr is completed during this visit.
 
     final double overallProgress = widget.azkarList.isEmpty
         ? 0
@@ -203,6 +212,7 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
               itemBuilder: (context, index) {
                 return AzkarItemCard(
                   item: widget.azkarList[index],
+                  onZikrCompleted: _handleZikrCompleted,
                 );
               },
             ),
@@ -243,10 +253,12 @@ class _AzkarListScreenState extends State<AzkarListScreen> {
 
 class AzkarItemCard extends StatefulWidget {
   final AzkarItem item;
+  final VoidCallback? onZikrCompleted;
 
   const AzkarItemCard({
     super.key,
     required this.item,
+    this.onZikrCompleted,
   });
 
   @override
@@ -284,6 +296,7 @@ class _AzkarItemCardState extends State<AzkarItemCard>
     if (currentCount + 1 >= targetCount) {
       _fadeController.forward();
       HapticFeedback.heavyImpact();
+      widget.onZikrCompleted?.call();
     } else {
       HapticFeedback.lightImpact();
     }

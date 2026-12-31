@@ -35,7 +35,6 @@ import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_session_s
 import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_session_status.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_ward_type.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_coordinator.dart';
-import 'package:hafiz_al_ahd/features/focus_mode_poc/data/focus_poc_channel.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/presentation/services/quran_focus_dwell_tracker.dart';
 import 'package:hafiz_al_ahd/features/quran_audio/presentation/cubit/quran_audio_cubit.dart';
 import 'package:hafiz_al_ahd/features/quran_audio/presentation/cubit/quran_audio_state.dart';
@@ -232,7 +231,6 @@ class _QuranScreenState extends State<QuranScreen>
   late final BaseQuranAtlasPrewarmer _atlasPrewarmer;
   late final QuranFocusDwellTracker _focusDwellTracker;
   StreamSubscription<FocusSessionState>? _focusSessionSub;
-  final Set<int> _sessionPagesRead = {};
   bool _isFocusGoalEligible = false;
   int? _focusGoalReachedPageNumber;
   bool _hasShownFocusCompletionDialog = false;
@@ -299,7 +297,6 @@ class _QuranScreenState extends State<QuranScreen>
     _currentPageNotifier = ValueNotifier<int>(initial);
     _atlasPrewarmer = widget.atlasPrewarmer ?? QuranAtlasPrewarmer();
     _focusDwellTracker = widget.focusDwellTracker ?? QuranFocusDwellTracker();
-    _focusDwellTracker.onPageBecameVisible(initial);
     WidgetsBinding.instance.addObserver(this);
     if (sl.isRegistered<FocusSessionCoordinator>()) {
       _focusSessionSub = sl<FocusSessionCoordinator>().onStateChanged.listen((state) {
@@ -335,7 +332,6 @@ class _QuranScreenState extends State<QuranScreen>
     final lastPage = widget.initialPage ?? (prefs.getInt('last_quran_page') ?? 1);
     _currentPageNotifier.value = lastPage;
     _focusDwellTracker.onPageBecameVisible(lastPage);
-    _checkAndTrackPageForFocus(lastPage);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_pageController.hasClients) {
@@ -368,64 +364,6 @@ class _QuranScreenState extends State<QuranScreen>
     await prefs.setInt('last_quran_page', pageNumber);
   }
 
-  void _checkAndTrackPageForFocus(int pageNumber) async {
-    if (_isFocusGoalEligible) {
-      if (!_hasShownFocusCompletionDialog) {
-        final isNewPage = !_sessionPagesRead.contains(pageNumber);
-        final hasLeftGoalPage = _focusGoalReachedPageNumber != null &&
-            pageNumber != _focusGoalReachedPageNumber;
-        if (isNewPage || hasLeftGoalPage) {
-          _sessionPagesRead.add(pageNumber);
-          _showFocusCompletionFeedback();
-        }
-      }
-      return;
-    }
-
-    try {
-      final isEnforcing = await FocusPoCChannel.isServiceRunning();
-      final isCoordinatorActive = sl.isRegistered<FocusSessionCoordinator>() &&
-          sl<FocusSessionCoordinator>().state.isActive &&
-          sl<FocusSessionCoordinator>().state.wardType == FocusWardType.quranReading;
-
-      if (!isEnforcing && !isCoordinatorActive) {
-        return;
-      }
-
-      _sessionPagesRead.add(pageNumber);
-
-      int targetPages = 2;
-      if (sl.isRegistered<SharedPreferences>()) {
-        targetPages = sl<SharedPreferences>().getInt('focus_quran_target_pages') ?? 2;
-      }
-      if (isCoordinatorActive) {
-        final goal = sl<FocusSessionCoordinator>().state.quranGoal;
-        if (goal != null && goal.targetValue > 0) {
-          targetPages = goal.targetValue;
-        }
-      }
-
-      if (_sessionPagesRead.length >= targetPages) {
-        _isFocusGoalEligible = true;
-        _focusGoalReachedPageNumber = pageNumber;
-
-        // Immediately lift protection and mark session complete in background
-        if (sl.isRegistered<FocusSessionCoordinator>()) {
-          await sl<FocusSessionCoordinator>().completeActiveSession();
-        }
-        await FocusPoCChannel.stopMonitoring();
-
-        // Delay celebratory dialog: wait 1 minute before showing on screen, or trigger on pop / page exceed
-        _completionDialogTimer?.cancel();
-        _completionDialogTimer = Timer(const Duration(minutes: 1), () {
-          if (mounted && !_hasShownFocusCompletionDialog) {
-            _showFocusCompletionFeedback();
-          }
-        });
-      }
-    } catch (_) {}
-  }
-
   void _showFocusCompletionFeedback({VoidCallback? onDismissed}) {
     if (_hasShownFocusCompletionDialog) {
       onDismissed?.call();
@@ -435,7 +373,6 @@ class _QuranScreenState extends State<QuranScreen>
     _completionDialogTimer?.cancel();
 
     HapticFeedback.heavyImpact();
-    FocusPoCChannel.stopMonitoring();
 
     showDialog(
       context: context,
@@ -1323,7 +1260,12 @@ class _QuranScreenState extends State<QuranScreen>
                     final int pageNumber = index + 1;
                     _currentPageNotifier.value = pageNumber;
                     _focusDwellTracker.onPageBecameVisible(pageNumber);
-                    _checkAndTrackPageForFocus(pageNumber);
+                    if (_isFocusGoalEligible &&
+                        !_hasShownFocusCompletionDialog &&
+                        _focusGoalReachedPageNumber != null &&
+                        pageNumber != _focusGoalReachedPageNumber) {
+                      _showFocusCompletionFeedback();
+                    }
                     if (_pendingTargetPage == pageNumber) {
                       _pendingTargetPage = null;
                     }

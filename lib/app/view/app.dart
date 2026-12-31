@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:hafiz_al_ahd/app/app_navigator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
 import 'package:hafiz_al_ahd/core/utils/app_theme.dart';
@@ -16,7 +17,6 @@ import 'package:hafiz_al_ahd/features/azkar/presentation/cubit/azkar_tracker_cub
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/prayer_times_cubit/prayer_times_cubit.dart';
 import 'package:hafiz_al_ahd/features/home/presentation/cubit/time_cubit.dart';
 import 'package:hafiz_al_ahd/features/main/presentation/screens/main_screen.dart';
-import 'package:hafiz_al_ahd/main.dart'; // For navigatorKey
 import 'package:hafiz_al_ahd/features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import 'package:hafiz_al_ahd/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:hafiz_al_ahd/features/gamification/data/repositories/gamification_repository_impl.dart';
@@ -29,7 +29,6 @@ import 'package:hafiz_al_ahd/features/notifications/presentation/cubit/prayer_al
 import 'package:hafiz_al_ahd/features/focus_mode_poc/presentation/screens/focus_poc_screen.dart';
 import 'package:hafiz_al_ahd/features/focus_mode_poc/data/focus_poc_channel.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/presentation/services/focus_deep_link_manager.dart';
-import 'package:hafiz_al_ahd/features/focus_mode/domain/entities/focus_ward_type.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_coordinator.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_session_recovery_manager.dart';
 import 'package:hafiz_al_ahd/features/focus_mode/domain/services/focus_schedule_coordinator.dart';
@@ -53,6 +52,7 @@ class _AppState extends State<App>
     with TrayListener, WindowListener, WidgetsBindingObserver {
   late Future<bool> _onboardingFuture;
   StreamSubscription<Map<String, dynamic>>? _focusEventSubscription;
+  Future<void>? _reconcileInFlight;
 
   /// True after the splash has been shown once in this process lifetime.
   /// Stays true even when app is backgrounded & resumed (same process).
@@ -71,13 +71,35 @@ class _AppState extends State<App>
     }
 
     if (Platform.isAndroid) {
+      if (!_splashShown) {
+        FocusDeepLinkManager.markSplashActive();
+      }
       WidgetsBinding.instance.addObserver(this);
       _focusEventSubscription = FocusPoCChannel.eventStream.listen((event) {
         if (event['type'] == 'onNavigateToWard') {
           final ward = event['wardTitle'] as String?;
+          final wardType = FocusDeepLinkManager.parseWardType(
+            event['wardType'] as String?,
+          );
           if (ward != null && ward.isNotEmpty) {
-            FocusDeepLinkManager.navigateToWard(ward);
+            unawaited(
+              FocusDeepLinkManager.navigateToWard(ward, wardType: wardType),
+            );
           }
+        } else if (event['type'] == 'onScheduleFired') {
+          final scheduleId = event['scheduleId'] as String?;
+          if (scheduleId != null &&
+              scheduleId.isNotEmpty &&
+              sl.isRegistered<FocusScheduleCoordinator>()) {
+            unawaited(
+              sl<FocusScheduleCoordinator>().onScheduleFired(scheduleId),
+            );
+          }
+          unawaited(_reconcileFocusState());
+        } else if (event['type'] == 'SESSION_STARTED' ||
+            event['type'] == 'SESSION_SNOOZED' ||
+            event['type'] == 'SNOOZE_EXPIRED') {
+          unawaited(_reconcileFocusState());
         }
       });
 
@@ -92,45 +114,49 @@ class _AppState extends State<App>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && Platform.isAndroid) {
       _checkPendingWardDeepLink();
-      _syncCoordinatorWithNativeIfRunning();
+      unawaited(_reconcileFocusState());
     }
   }
 
-  void _syncCoordinatorWithNativeIfRunning() async {
-    try {
-      final nativeStatus = await FocusPoCChannel.getEnforcementStatus();
-      if (nativeStatus['isRunning'] == true) {
-        final wardTitle = nativeStatus['wardTitle'] as String? ?? '';
-        FocusWardType wardType = FocusWardType.custom;
-        if (wardTitle.contains('صباح')) {
-          wardType = FocusWardType.morningAzkar;
-        } else if (wardTitle.contains('مساء')) {
-          wardType = FocusWardType.eveningAzkar;
-        } else if (wardTitle.contains('قرآن') || wardTitle.contains('كهف')) {
-          wardType = FocusWardType.quranReading;
-        } else if (wardTitle.contains('صلاة')) {
-          wardType = FocusWardType.postPrayerAzkar;
-        }
+  Future<void> _reconcileFocusState() {
+    final inFlight = _reconcileInFlight;
+    if (inFlight != null) return inFlight;
 
-        if (sl.isRegistered<FocusSessionCoordinator>() &&
-            !sl<FocusSessionCoordinator>().state.isActive) {
-          sl<FocusSessionCoordinator>().startSession(
-            sessionId:
-                nativeStatus['sessionId'] as String? ??
-                'live_${DateTime.now().millisecondsSinceEpoch}',
-            wardType: wardType,
-            startEnforcementImmediately: false,
-          );
+    final future = () async {
+      try {
+        if (!sl.isRegistered<FocusSessionRecoveryManager>()) return;
+        final recovery = await sl<FocusSessionRecoveryManager>()
+            .reconcileAndRecover();
+        if (recovery.session != null &&
+            sl.isRegistered<FocusSessionCoordinator>()) {
+          final coordinator = sl<FocusSessionCoordinator>();
+          if (coordinator.state != recovery.session) {
+            coordinator.restoreSession(
+              session: recovery.session!,
+              progress: recovery.progress,
+            );
+          }
         }
+      } catch (_) {
+        // Ignored: foreground reconciliation must never crash the app.
+      } finally {
+        _reconcileInFlight = null;
       }
-    } catch (_) {}
+    }();
+
+    _reconcileInFlight = future;
+    return future;
   }
 
   void _checkPendingWardDeepLink() async {
     try {
-      final pendingWard = await FocusPoCChannel.getPendingWardIntent();
-      if (pendingWard != null && pendingWard.isNotEmpty) {
-        FocusDeepLinkManager.navigateToWard(pendingWard);
+      final pending = await FocusPoCChannel.getPendingWardTarget();
+      if (pending != null && pending.wardTitle.isNotEmpty) {
+        final wardType = FocusDeepLinkManager.parseWardType(pending.wardType);
+        await FocusDeepLinkManager.navigateToWard(
+          pending.wardTitle,
+          wardType: wardType,
+        );
       }
     } catch (_) {}
   }
@@ -142,20 +168,15 @@ class _AppState extends State<App>
                 false)
           : false;
 
-      if (sl.isRegistered<FocusSessionRecoveryManager>()) {
-        final recovery = await sl<FocusSessionRecoveryManager>()
-            .reconcileAndRecover();
-        if (recovery.session != null &&
-            sl.isRegistered<FocusSessionCoordinator>()) {
-          sl<FocusSessionCoordinator>().restoreSession(
-            session: recovery.session!,
-            progress: recovery.progress,
-          );
+      await _reconcileFocusState();
+      if (sl.isRegistered<FocusScheduleCoordinator>()) {
+        if (isMasterEnabled) {
+          await sl<FocusScheduleCoordinator>().setMasterEnabled(true);
+          await sl<FocusScheduleCoordinator>().syncAllSchedules();
+        } else {
+          await sl<FocusScheduleCoordinator>().setMasterEnabled(false);
+          await sl<FocusScheduleCoordinator>().cancelAllSchedules();
         }
-      }
-      _syncCoordinatorWithNativeIfRunning();
-      if (isMasterEnabled && sl.isRegistered<FocusScheduleCoordinator>()) {
-        await sl<FocusScheduleCoordinator>().syncAllSchedules();
       }
       if (sl.isRegistered<FocusAppManagerCoordinator>()) {
         await sl<FocusAppManagerCoordinator>().syncAllExemptionsToNative();
@@ -296,7 +317,7 @@ class _AppState extends State<App>
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: true,
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,

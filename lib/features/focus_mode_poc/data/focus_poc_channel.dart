@@ -1,6 +1,16 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
 
+class FocusPendingWardTarget {
+  final String wardTitle;
+  final String? wardType;
+
+  const FocusPendingWardTarget({
+    required this.wardTitle,
+    this.wardType,
+  });
+}
+
 class FocusPoCPermissionStatus {
   final bool hasUsageAccess;
   final bool hasOverlayPermission;
@@ -89,6 +99,18 @@ class FocusPoCChannel {
     return res ?? false;
   }
 
+  /// Synchronizes the focus mode master switch state with native alarm receivers.
+  static Future<bool> setMasterEnabled(bool enabled) async {
+    try {
+      final res = await _methodChannel.invokeMethod<bool>('setMasterEnabled', {
+        'enabled': enabled,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Checks if the native service is actively running
   static Future<bool> isServiceRunning() async {
     final res = await _methodChannel.invokeMethod<bool>('isServiceRunning');
@@ -120,6 +142,28 @@ class FocusPoCChannel {
     try {
       final res = await _methodChannel.invokeMethod<String>('getPendingWardIntent');
       return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Retrieves pending ward deep link target including both [wardTitle] and [wardType].
+  static Future<FocusPendingWardTarget?> getPendingWardTarget() async {
+    try {
+      final res = await _methodChannel.invokeMapMethod<String, dynamic>(
+        'getPendingWardTarget',
+      );
+      if (res == null) return null;
+      final title = res['wardTitle'] as String?;
+      if (title == null || title.trim().isEmpty) return null;
+      return FocusPendingWardTarget(
+        wardTitle: title,
+        wardType: res['wardType'] as String?,
+      );
+    } on MissingPluginException {
+      final fallbackTitle = await getPendingWardIntent();
+      if (fallbackTitle == null || fallbackTitle.trim().isEmpty) return null;
+      return FocusPendingWardTarget(wardTitle: fallbackTitle);
     } catch (_) {
       return null;
     }
