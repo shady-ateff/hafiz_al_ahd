@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hafiz_al_ahd/core/DI/service_locator.dart';
 import 'package:hafiz_al_ahd/core/utils/calculation_method_helper.dart';
+import 'package:hafiz_al_ahd/features/home/data/datasources/arabic_cities_data_source.dart';
 import 'package:hafiz_al_ahd/features/home/domain/entities/location_entity.dart';
 import 'package:hafiz_al_ahd/features/notifications/domain/repos/base_notification_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +43,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
   final CheckLocationChangeUseCase checkLocationChangeUseCase;
   final CheckIfSchedulingNeededUseCase checkIfSchedulingNeededUseCase;
   final ScheduleWeeklyPrayersUseCase scheduleWeeklyPrayersUseCase;
+  final ArabicCitiesDataSource arabicCitiesDataSource;
 
   PrayerTimesCubit({
     required this.getPrayerTimesUseCase,
@@ -54,11 +56,15 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     required this.schedulePrayerUseCase,
     required this.cancelAllNotificationsUseCase,
     required this.fetchOrchestrator,
-  }) : super(
+    ArabicCitiesDataSource? arabicCitiesDataSource,
+  }) : arabicCitiesDataSource =
+           arabicCitiesDataSource ?? ArabicCitiesDataSource(),
+       super(
          PrayerTimesInitial(),
        ); // شيلنا الـ initialState من الـ constructor عشان ملهاش لازمة تتبعت من الـ locator
 
   bool _silentRefreshInFlight = false;
+  int _locationRevision = 0;
   String? _pendingManualTimezone;
 
   /// يمرر المنطقة الزمنية للمدينة المختارة يدوياً قبل استدعاء [fetchPrayerTimesManually].
@@ -90,6 +96,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     DateTime? lastSync,
     String? timezone,
     bool isManual = false,
+    bool skipBackgroundScheduling = false,
   }) async {
     log("[prayer_cubit - _handleFetchResult] Fetching prayer times...");
     final result = await fetchOrchestrator.execute(
@@ -108,7 +115,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     ) {
       log("Prayer times fetched successfully.");
       emit(PrayerTimesLoaded(prayerTimes, city: city));
-      _updateStickyCountdown(prayerTimes);
+      _updateStickyCountdown(
+        prayerTimes,
+        skipBackgroundScheduling: skipBackgroundScheduling,
+      );
     });
   }
 
@@ -143,8 +153,13 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     bool forceRefresh = false,
   }) async {
     LocationEntity? cachedLoc;
+    final PrayerTimesLoaded? previousLoadedState =
+        state is PrayerTimesLoaded ? state as PrayerTimesLoaded : null;
+    final bool keepExistingUi = forceRefresh && previousLoadedState != null;
     try {
-      emit(PrayerTimesLoading());
+      if (!keepExistingUi) {
+        emit(PrayerTimesLoading());
+      }
 
       // 1. قراءة الموقع المحفوظ أولاً (Cache-First, Zero-Nag)
       final cachedResult = await getCachedLocationUseCase();
@@ -198,7 +213,9 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
             hasCachedLocation: cachedLoc != null,
           ),
         );
-        if (cachedLoc != null) {
+        if (keepExistingUi && !isClosed) {
+          emit(previousLoadedState);
+        } else if (cachedLoc != null) {
           await Future<void>.delayed(Duration.zero);
           await _handleFetchResult(
             cachedLoc.latitude,
@@ -214,41 +231,175 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
       }
 
       final position = await LocationService.getCurrentPositionOnly();
-      final details = await LocationService.getLocationDetails(position);
-      final now = DateTime.now();
+      final DateTime now = DateTime.now();
 
-      log(
-        "Fetching prayer times for location: ${details.city}, ${details.country} (lat: ${position.latitude}, lng: ${position.longitude})",
+      final fallbackLocation = await _resolveGpsPositionAndEmit(
+        position,
+        now,
+        skipBackgroundScheduling: forceRescheduleAlarms && !tzChanged,
       );
 
-      if (forceRescheduleAlarms && !tzChanged) {
+      unawaited(
+        _enrichLocationNameInBackground(
+          position,
+          now,
+          fallbackLocation,
+          revision: _locationRevision,
+        ),
+      );
+
+      if (forceRescheduleAlarms && !tzChanged && !isClosed) {
         final prefs = sl<SharedPreferences>();
         await prefs.remove('scheduled_until_date');
         await cancelAllNotificationsUseCase.execute();
         await scheduleWeeklyPrayersUseCase.execute(
           position.latitude,
           position.longitude,
-          details.city,
-          details.country,
+          fallbackLocation.city,
+          fallbackLocation.country,
         );
       }
-
-      await _handleFetchResult(
-        position.latitude,
-        position.longitude,
-        details.city,
-        details.country,
-        lastSync: now,
-        timezone: details.timezone,
-        isManual: false,
-      );
     } catch (e) {
-      if (cachedLoc != null) {
+      if (keepExistingUi) {
+        emit(PrayerTimesError('تعذر الحصول على إشارة GPS جديدة الآن'));
+        if (!isClosed) {
+          emit(previousLoadedState);
+        }
+      } else if (cachedLoc != null) {
+        if (forceRefresh) {
+          emit(PrayerTimesError('تعذر الحصول على إشارة GPS جديدة الآن'));
+        }
         await loadPrayerTimesFromCache();
       } else {
         emit(PrayerTimesNeedsManualLocation());
       }
     }
+  }
+
+  /// يحل إحداثيات GPS محلياً بأقل من 5 مللي ثانية عبر 2D KD-Tree ويعرض المواقيت فوراً
+  /// بدون أي انتظار للشبكة أو reverse geocoding.
+  Future<LocationEntity> _resolveGpsPositionAndEmit(
+    Position position,
+    DateTime now, {
+    bool skipBackgroundScheduling = false,
+  }) async {
+    _locationRevision++;
+
+    ArabicCityMatch? match;
+    try {
+      match = await arabicCitiesDataSource.findNearestCity(
+        position.latitude,
+        position.longitude,
+      );
+    } catch (e) {
+      log("Offline KD-Tree nearest-city lookup failed: $e");
+    }
+
+    final String offlineCity = match?.city ?? 'موقعي الحالي';
+    final String? offlineCountry =
+        match?.countryCode ??
+        CalculationMethodHelper.resolveCountryCode(
+          null,
+          position.latitude,
+          position.longitude,
+        );
+    final String? offlineTimezone =
+        match?.timezone ??
+        CalculationMethodHelper.getTimezoneForCountry(offlineCountry);
+
+    final fallbackLocation = LocationEntity(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      city: offlineCity,
+      country: offlineCountry,
+      lastSync: now,
+      timezone: offlineTimezone,
+      isManual: false,
+    );
+
+    log(
+      "Offline GPS resolved: $offlineCity, $offlineCountry (tz=$offlineTimezone, dist=${match?.distanceKm.toStringAsFixed(1)}km)",
+    );
+
+    await _handleFetchResult(
+      position.latitude,
+      position.longitude,
+      offlineCity,
+      offlineCountry,
+      lastSync: now,
+      timezone: offlineTimezone,
+      isManual: false,
+      skipBackgroundScheduling: skipBackgroundScheduling,
+    );
+
+    return fallbackLocation;
+  }
+
+  /// يحسّن اسم المدينة في الخلفية عبر Reverse Geocoding بدون تعطيل عرض المواقيت
+  /// مع الحفاظ على `lastSync` و `timezone` و `isManual = false`.
+  Future<void> _enrichLocationNameInBackground(
+    Position position,
+    DateTime now,
+    LocationEntity fallbackLocation, {
+    required int revision,
+  }) async {
+    try {
+      final details = await LocationService.getLocationDetails(position);
+      if (isClosed || _locationRevision != revision) return;
+      if (!_isValidEnrichedCityName(details.city)) return;
+
+      final String enrichedCity = details.city.trim();
+      final String? enrichedCountry =
+          (details.country != null && details.country!.trim().isNotEmpty)
+          ? details.country!.trim()
+          : fallbackLocation.country;
+      final String? enrichedTimezone =
+          fallbackLocation.timezone ?? details.timezone;
+
+      if (enrichedCity == fallbackLocation.city &&
+          enrichedCountry == fallbackLocation.country) {
+        return;
+      }
+
+      final updatedLocation = LocationEntity(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        city: enrichedCity,
+        country: enrichedCountry,
+        lastSync: now,
+        timezone: enrichedTimezone,
+        isManual: false,
+      );
+
+      if (isClosed || _locationRevision != revision) return;
+      await saveLocationUseCase(updatedLocation);
+
+      if (isClosed || _locationRevision != revision) return;
+      final currentState = state;
+      if (currentState is PrayerTimesLoaded) {
+        emit(PrayerTimesLoaded(currentState.prayerTimes, city: enrichedCity));
+      }
+    } catch (e) {
+      log("Background location enrichment skipped: $e");
+    }
+  }
+
+  static bool _isValidEnrichedCityName(String? rawCity) {
+    if (rawCity == null) return false;
+    final trimmed = rawCity.trim();
+    if (trimmed.isEmpty) return false;
+    final lower = trimmed.toLowerCase();
+    if (trimmed == 'غير معروف' ||
+        lower == 'unknown' ||
+        lower.contains('غير معروف') ||
+        lower == 'null') {
+      return false;
+    }
+    final firstSegment = trimmed.split(',').first.trim();
+    if (firstSegment.isEmpty || firstSegment.toLowerCase() == 'unknown') {
+      return false;
+    }
+    return true;
   }
 
   /// تحديث صامت في الخلفية عند انتهاء صلاحية الكاش (>= 24 ساعة) بشرط جاهزية الـ GPS والصلاحية بالفعل.
@@ -257,9 +408,11 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     _silentRefreshInFlight = true;
     try {
       final issue = await LocationService.checkGpsAvailability();
-      if (issue != null) return;
+      if (issue != null || isClosed) return;
 
       final position = await LocationService.getCurrentPositionOnly();
+      if (isClosed) return;
+
       final distanceMeters = Geolocator.distanceBetween(
         cachedLoc.latitude,
         cachedLoc.longitude,
@@ -269,15 +422,17 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
       final now = DateTime.now();
 
       if (distanceMeters > 2000) {
-        final details = await LocationService.getLocationDetails(position);
-        await _handleFetchResult(
-          position.latitude,
-          position.longitude,
-          details.city,
-          details.country,
-          lastSync: now,
-          timezone: details.timezone,
-          isManual: false,
+        final fallbackLocation = await _resolveGpsPositionAndEmit(
+          position,
+          now,
+        );
+        unawaited(
+          _enrichLocationNameInBackground(
+            position,
+            now,
+            fallbackLocation,
+            revision: _locationRevision,
+          ),
         );
       } else {
         await saveLocationUseCase(
@@ -305,6 +460,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     String city, [
     String? country,
   ]) async {
+    _locationRevision++;
     final String? manualTimezone = _pendingManualTimezone;
     _pendingManualTimezone = null;
     emit(PrayerTimesLoading());
@@ -327,6 +483,7 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
   }
 
   Future<void> loadPrayerTimesFromCache() async {
+    _locationRevision++;
     emit(PrayerTimesLoading());
     await checkTimezoneOffsetChange();
     final result = await getCachedLocationUseCase();
@@ -350,7 +507,10 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
   // -------------------------------------------------------------------
   // دالة العداد الثابت (Sticky Notification)
   // -------------------------------------------------------------------
-  Future<void> _updateStickyCountdown(var prayerTimes) async {
+  Future<void> _updateStickyCountdown(
+    var prayerTimes, {
+    bool skipBackgroundScheduling = false,
+  }) async {
     // 1. نجلب إعدادات تأخير الإقامة من الكاش بسرعة
     final iqamaDelaysUseCase =
         sl<GetIqamaDelaysUseCase>(); // تأكد من استدعاء sl
@@ -381,12 +541,14 @@ class PrayerTimesCubit extends Cubit<PrayerTimesStates> {
     final locResult = await getCachedLocationUseCase();
     locResult.fold((l) => null, (loc) {
       locationName = '${loc.city}، ${loc.country}';
-      _checkBackgroundScheduling(
-        loc.latitude,
-        loc.longitude,
-        loc.city,
-        loc.country,
-      );
+      if (!skipBackgroundScheduling) {
+        _checkBackgroundScheduling(
+          loc.latitude,
+          loc.longitude,
+          loc.city,
+          loc.country,
+        );
+      }
     });
     final hijriDate = HijriCalendar.now().toFormat("dd MMMM yyyy");
 

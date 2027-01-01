@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hafiz_al_ahd/core/utils/calculation_method_helper.dart';
@@ -26,14 +27,60 @@ class LocationService {
     return null;
   }
 
-  /// يجلب الإحداثيات الحالية مباشرة عندما تكون الخدمة والصلاحيات جاهزة بالفعل.
-  static Future<Position> getCurrentPositionOnly() async {
-    return await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        timeLimit: Duration(seconds: 10),
-      ),
+  static const Duration _maxLastKnownAge = Duration(minutes: 2);
+
+  static LocationSettings _buildLocationSettings() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        forceLocationManager: true,
+        intervalDuration: Duration.zero,
+        distanceFilter: 0,
+        timeLimit: const Duration(seconds: 6),
+      );
+    }
+    return const LocationSettings(
+      accuracy: LocationAccuracy.medium,
+      timeLimit: Duration(seconds: 8),
     );
   }
+
+  static Future<Position> _fetchPositionWithFallback() async {
+    final LocationSettings settings = _buildLocationSettings();
+    try {
+      return await Geolocator.getCurrentPosition(locationSettings: settings);
+    } catch (error, stackTrace) {
+      log(
+        '⚠️ [LocationService] getCurrentPosition failed ($error); checking fresh getLastKnownPosition...',
+      );
+      try {
+        final Position? lastKnown = await Geolocator.getLastKnownPosition(
+          forceAndroidLocationManager: true,
+        );
+        if (lastKnown != null) {
+          final Duration age =
+              DateTime.now().difference(lastKnown.timestamp).abs();
+          if (age <= _maxLastKnownAge) {
+            return lastKnown;
+          }
+          log(
+            '⚠️ [LocationService] Ignoring stale getLastKnownPosition (age=${age.inSeconds}s > ${_maxLastKnownAge.inSeconds}s).',
+          );
+        }
+      } catch (fallbackError) {
+        log(
+          '⚠️ [LocationService] getLastKnownPosition fallback failed: $fallbackError',
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  /// يجلب الإحداثيات الحالية مباشرة عندما تكون الخدمة والصلاحيات جاهزة بالفعل.
+  static Future<Position> getCurrentPositionOnly() async {
+    return _fetchPositionWithFallback();
+  }
+
   static Future<Position> determinePosition() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -69,18 +116,16 @@ class LocationService {
 
     // When we reach here, permissions are granted and we can
     // continue accessing the position of the device.
-    return await Geolocator.getCurrentPosition(
-      timeLimit: const Duration(seconds: 10),
-    );
+    return _fetchPositionWithFallback();
   }
 
   static Future<LocationEntity> getLocationDetails(Position position) async {
     try {
-      setLocaleIdentifier("ar");
+      await setLocaleIdentifier("ar").timeout(const Duration(seconds: 2));
       List<Placemark> placemarks = await placemarkFromCoordinates(
         position.latitude,
         position.longitude,
-      );
+      ).timeout(const Duration(seconds: 3));
 
       if (placemarks.isNotEmpty) {
         Placemark placemark = placemarks.first;
@@ -88,9 +133,17 @@ class LocationService {
         log(placemark.administrativeArea ?? "غير معروف");
         log(placemark.locality ?? "غير معروف");
 
-        String cityName =
-            '${placemark.subAdministrativeArea ?? placemark.administrativeArea ?? placemark.locality ?? "غير معروف"} , ${placemark.country ?? ""}';
-        
+        final String? areaName = _firstNonEmpty([
+          placemark.subAdministrativeArea,
+          placemark.administrativeArea,
+          placemark.locality,
+        ]);
+        final String? countryName = _firstNonEmpty([placemark.country]);
+
+        final String cityName = areaName == null
+            ? "غير معروف"
+            : (countryName != null ? '$areaName , $countryName' : areaName);
+
         final resolvedCountry = CalculationMethodHelper.resolveCountryCode(
           placemark.isoCountryCode,
           position.latitude,
@@ -126,7 +179,7 @@ class LocationService {
         isManual: false,
       );
     } catch (e) {
-      // لو مفيش نت أو Geocoding في الإيميوليتور فشل: نستنتج الدولة من الإحداثيات مباشرة
+      // لو مفيش نت أو Geocoding في الإيميوليتور فشل أو انتهت المهلة: نستنتج الدولة من الإحداثيات مباشرة
       final resolvedCountry = CalculationMethodHelper.resolveCountryCode(
         null,
         position.latitude,
@@ -142,5 +195,18 @@ class LocationService {
         isManual: false,
       );
     }
+  }
+
+  static String? _firstNonEmpty(List<String?> candidates) {
+    for (final candidate in candidates) {
+      final trimmed = candidate?.trim();
+      if (trimmed == null || trimmed.isEmpty) continue;
+      final lower = trimmed.toLowerCase();
+      if (trimmed == 'غير معروف' || lower == 'unknown' || lower == 'null') {
+        continue;
+      }
+      return trimmed;
+    }
+    return null;
   }
 }

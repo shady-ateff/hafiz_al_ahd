@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen>
     with AutomaticKeepAliveClientMixin, RouteAware, WidgetsBindingObserver {
   bool _isRouteCurrent = true;
   bool _isLocationDialogOpen = false;
+  bool _isRefreshingLocation = false;
   bool _pendingRetryGpsOnResume = false;
   bool _pendingGpsForceReschedule = false;
 
@@ -159,9 +160,15 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     if (state is PrayerTimesError) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(state.message)));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(state.message, style: GoogleFonts.cairo()),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
     }
   }
 
@@ -199,7 +206,16 @@ class _HomeScreenState extends State<HomeScreen>
       appBar: AppBar(
         actions: [
           TextButton.icon(
-            icon: const Icon(Icons.refresh, color: AppColors.secondaryGold),
+            icon: _isRefreshingLocation
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.secondaryGold,
+                    ),
+                  )
+                : const Icon(Icons.refresh, color: AppColors.secondaryGold),
             label: Text(
               'تحديث',
               style: GoogleFonts.cairo(
@@ -208,12 +224,23 @@ class _HomeScreenState extends State<HomeScreen>
                 color: AppColors.secondaryGold,
               ),
             ),
-            onPressed: () {
-              context.read<PrayerTimesCubit>().fetchPrayerTimesByLocation(
-                    forceRefresh: true,
-                    forceRescheduleAlarms: true,
-                  );
-            },
+            onPressed: _isRefreshingLocation
+                ? null
+                : () async {
+                    setState(() => _isRefreshingLocation = true);
+                    try {
+                      await context
+                          .read<PrayerTimesCubit>()
+                          .fetchPrayerTimesByLocation(
+                            forceRefresh: true,
+                            forceRescheduleAlarms: true,
+                          );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isRefreshingLocation = false);
+                      }
+                    }
+                  },
           ),
         ],
         title: BlocConsumer<PrayerTimesCubit, PrayerTimesStates>(
